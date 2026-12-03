@@ -185,6 +185,100 @@ header p {
     background-color: #254d32;
 }
 
+/* --- Tooltip flutuante de terreno (estilo HOI4) --- */
+.terrain-tooltip {
+    position: fixed;
+    z-index: 1000;
+    width: 280px;
+    background: linear-gradient(180deg, rgba(28, 33, 36, 0.98) 0%, rgba(18, 21, 23, 0.98) 100%);
+    border: 1px solid #4CAF50;
+    border-radius: 6px;
+    padding: 12px 14px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+    pointer-events: none;
+    color: var(--text-main);
+    font-size: 0.83rem;
+    line-height: 1.4;
+}
+
+.tooltip-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px solid #323a3e;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+}
+
+.tooltip-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.tooltip-width {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #ffd54f;
+    background: rgba(255, 213, 79, 0.12);
+    border: 1px solid rgba(255, 213, 79, 0.35);
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+
+.tooltip-metrics {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.tooltip-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.tooltip-section-title {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+    border-top: 1px solid #2c3337;
+    padding-top: 7px;
+    margin-top: 4px;
+    margin-bottom: 5px;
+}
+
+.tooltip-units {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.val-pos {
+    color: #66bb6a;
+    font-weight: 700;
+}
+
+.val-neg {
+    color: #ff6b6b;
+    font-weight: 700;
+}
+
+.val-neu {
+    color: #cfd8dc;
+    font-weight: 600;
+}
+
+.tooltip-note {
+    margin-top: 7px;
+    padding-top: 6px;
+    border-top: 1px solid #2c3337;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
 /* --- Layout HOI4 Division Designer --- */
 .hoi4-designer {
     background: #15181a;

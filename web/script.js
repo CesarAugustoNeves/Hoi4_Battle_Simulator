@@ -5,6 +5,141 @@ let modoAtual = 'recomendada';
 // URL base da API: funciona tanto servido pelo FastAPI quanto aberto direto via file://
 const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
 
+// Metadados dos terrenos e batalhões carregados de /api/opcoes (com fallback local)
+let dadosOpcoes = null;
+
+const DICAS_TERRENO = {
+    planicie: 'Terreno aberto ideal para divisões blindadas (Tanque Médio / Pesado).',
+    deserto: 'Sem penalidade de ataque, mas com 15% de atrito e desgaste de suprimento.',
+    floresta: 'Artilharia e blindados sofrem penalidades; boa cobertura para infantaria.',
+    colina: 'Alpinistas (+20%) reduzem a penalidade base de -25% para apenas -5%.',
+    urbano: 'Maior largura de combate (80). Tanques sofrem -40% a -50%; artilharia não perde ataque.',
+    selva: 'Blindados sofrem penalidades severas (-30% a -60%) e 20% de atrito.',
+    pantano: 'Fuzileiros (+30%) reduzem a penalidade de -40% para apenas -10%. Atrito alto (35%).',
+    montanha: 'Terreno mais difícil (-50%). Alpinistas (+35%) são essenciais para atacar.',
+};
+
+async function carregarOpcoesTooltip() {
+    try {
+        const resp = await fetch(`${API_BASE}/api/opcoes`);
+        if (resp.ok) {
+            dadosOpcoes = await resp.json();
+        }
+    } catch {
+        // Se a API estiver offline, o tooltip ainda mostra as informações básicas
+    }
+}
+
+function formatarPercentual(valor) {
+    const pct = Math.round(valor * 100);
+    if (pct > 0) return { texto: `+${pct}%`, classe: 'val-pos' };
+    if (pct < 0) return { texto: `${pct}%`, classe: 'val-neg' };
+    return { texto: '0%', classe: 'val-neu' };
+}
+
+function montarHtmlTooltipTerreno(chave) {
+    const info = dadosOpcoes?.terrenos_info?.[chave];
+    const batalhoes = dadosOpcoes?.batalhoes || {};
+
+    if (!info) {
+        return `<div class="tooltip-header"><span class="tooltip-title">${chave}</span></div>
+                <div class="tooltip-note">${DICAS_TERRENO[chave] || ''}</div>`;
+    }
+
+    const atkBase = formatarPercentual(info.penalidade_ataque);
+    const atritoPct = Math.round(info.atrito * 100);
+    const atritoClasse = atritoPct > 0 ? 'val-neg' : 'val-neu';
+
+    // Lista modificadores reais de cada batalhão de combate neste terreno
+    const linhasUnidades = [];
+    Object.values(batalhoes)
+        .filter(b => b.tipo === 'combate')
+        .forEach(b => {
+            const mod = b.ataque_terreno?.[chave] ?? 0;
+            if (mod !== 0) {
+                const f = formatarPercentual(mod);
+                linhasUnidades.push(
+                    `<div class="tooltip-row"><span>${b.nome}</span><span class="${f.classe}">${f.texto}</span></div>`
+                );
+            }
+        });
+
+    const blocoUnidades = linhasUnidades.length > 0
+        ? `<div class="tooltip-section-title">Modificadores por Unidade</div>
+           <div class="tooltip-units">${linhasUnidades.join('')}</div>`
+        : `<div class="tooltip-section-title">Modificadores por Unidade</div>
+           <div class="tooltip-row"><span>Todas as unidades</span><span class="val-neu">Sem penalidade</span></div>`;
+
+    return `
+        <div class="tooltip-header">
+            <span class="tooltip-title">${info.nome}</span>
+            <span class="tooltip-width">Width: ${info.largura_terreno}</span>
+        </div>
+        <div class="tooltip-metrics">
+            <div class="tooltip-row">
+                <span>Ataque Base do Terreno</span>
+                <span class="${atkBase.classe}">${atkBase.texto}</span>
+            </div>
+            <div class="tooltip-row">
+                <span>Largura de Combate</span>
+                <span class="val-neu">${info.largura_terreno}</span>
+            </div>
+            <div class="tooltip-row">
+                <span>Atrito</span>
+                <span class="${atritoClasse}">${atritoPct}%</span>
+            </div>
+        </div>
+        ${blocoUnidades}
+        <div class="tooltip-note">${DICAS_TERRENO[chave] || ''}</div>
+    `;
+}
+
+function posicionarTooltip(card, tooltip) {
+    const rect = card.getBoundingClientRect();
+    const margem = 10;
+    const tipRect = tooltip.getBoundingClientRect();
+
+    // Tenta mostrar à direita do card; se não couber, mostra abaixo/acima
+    let left = rect.right + margem;
+    let top = rect.top;
+
+    if (left + tipRect.width > window.innerWidth - margem) {
+        left = Math.max(margem, rect.left + (rect.width - tipRect.width) / 2);
+        top = rect.bottom + margem;
+    }
+    if (top + tipRect.height > window.innerHeight - margem) {
+        top = Math.max(margem, window.innerHeight - tipRect.height - margem);
+    }
+
+    tooltip.style.left = `${left}px`;
+    tooltip.style.top = `${top}px`;
+}
+
+function inicializarTooltipsTerreno() {
+    const tooltip = document.getElementById('terrain-tooltip');
+    if (!tooltip) return;
+
+    document.querySelectorAll('.terrain-card[data-terreno]').forEach(card => {
+        const mostrar = () => {
+            const chave = card.dataset.terreno;
+            tooltip.innerHTML = montarHtmlTooltipTerreno(chave);
+            tooltip.classList.remove('hidden');
+            posicionarTooltip(card, tooltip);
+        };
+        const esconder = () => tooltip.classList.add('hidden');
+
+        card.addEventListener('mouseenter', mostrar);
+        card.addEventListener('focus', mostrar);
+        card.addEventListener('mouseleave', esconder);
+        card.addEventListener('blur', esconder);
+    });
+
+    window.addEventListener('scroll', () => tooltip.classList.add('hidden'), { passive: true });
+}
+
+carregarOpcoesTooltip();
+inicializarTooltipsTerreno();
+
 // Seleção interativa dos cards de terreno
 function selecionarTerreno(element, nomeTerreno) {
     document.querySelectorAll('.terrain-card').forEach(card => card.classList.remove('active'));

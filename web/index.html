@@ -26,42 +26,42 @@
                         <input type="hidden" id="terreno" name="terreno" value="planicie" required>
 
                         <div class="terrain-grid">
-                            <div class="terrain-card active" onclick="selecionarTerreno(this, 'planicie')">
+                            <div class="terrain-card active" data-terreno="planicie" tabindex="0" onclick="selecionarTerreno(this, 'planicie')">
                                 <div class="terrain-thumb" style="background-image: url('img/planicie.jpeg');"></div>
                                 <span class="terrain-title">Planície</span>
                                 <span class="terrain-badge positive">0% (W: 70)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'deserto')">
+                            <div class="terrain-card" data-terreno="deserto" tabindex="0" onclick="selecionarTerreno(this, 'deserto')">
                                 <div class="terrain-thumb thumb-deserto" style="background-image: url('img/deserto.jpg');"></div>
                                 <span class="terrain-title">Deserto</span>
                                 <span class="terrain-badge neutral">0% • Atrito 15%</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'floresta')">
+                            <div class="terrain-card" data-terreno="floresta" tabindex="0" onclick="selecionarTerreno(this, 'floresta')">
                                 <div class="terrain-thumb" style="background-image: url('img/floresta.jpeg');"></div>
                                 <span class="terrain-title">Floresta</span>
                                 <span class="terrain-badge negative">-15% (W: 60)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'colina')">
+                            <div class="terrain-card" data-terreno="colina" tabindex="0" onclick="selecionarTerreno(this, 'colina')">
                                 <div class="terrain-thumb" style="background-image: url('img/colina.jpg');"></div>
                                 <span class="terrain-title">Colina</span>
                                 <span class="terrain-badge negative">-25% (W: 70)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'urbano')">
+                            <div class="terrain-card" data-terreno="urbano" tabindex="0" onclick="selecionarTerreno(this, 'urbano')">
                                 <div class="terrain-thumb thumb-urbano" style="background-image: url('img/urbano.jpg');"></div>
                                 <span class="terrain-title">Urbano</span>
                                 <span class="terrain-badge negative">-30% (W: 80)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'selva')">
+                            <div class="terrain-card" data-terreno="selva" tabindex="0" onclick="selecionarTerreno(this, 'selva')">
                                 <div class="terrain-thumb thumb-selva" style="background-image: url('img/selva.jpg');"></div>
                                 <span class="terrain-title">Selva</span>
                                 <span class="terrain-badge negative">-30% (W: 60)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'pantano')">
+                            <div class="terrain-card" data-terreno="pantano" tabindex="0" onclick="selecionarTerreno(this, 'pantano')">
                                 <div class="terrain-thumb" style="background-image: url('img/pantano.jpeg');"></div>
                                 <span class="terrain-title">Pântano</span>
                                 <span class="terrain-badge negative">-40% (W: 50)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'montanha')">
+                            <div class="terrain-card" data-terreno="montanha" tabindex="0" onclick="selecionarTerreno(this, 'montanha')">
                                 <div class="terrain-thumb" style="background-image: url('img/montanha.jpg');"></div>
                                 <span class="terrain-title">Montanha</span>
                                 <span class="terrain-badge negative">-50% (W: 50)</span>
@@ -204,6 +204,9 @@
             </section>
         </main>
     </div>
+    <!-- Tooltip flutuante de detalhes do terreno (estilo HOI4) -->
+    <div id="terrain-tooltip" class="terrain-tooltip hidden" role="tooltip"></div>
+
     <script src="script.js"></script>
 </body>
 </html>
