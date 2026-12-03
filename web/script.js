@@ -168,7 +168,7 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         renderizarOpcao(ultimaResposta.recomendada, ultimaResposta.parametros);
         results.classList.remove('hidden');
     } catch (erro) {
-        errorBox.textContent = `Não foi possível consultar a API (${erro.message}). Verifique se o servidor FastAPI está rodando com: uvicorn backend.api:app --reload`;
+        errorBox.textContent = `Não foi possível consultar a API (${erro.message}). Verifique se o servidor FastAPI está rodando com: python -m uvicorn backend.api:app --reload`;
         errorBox.classList.remove('hidden');
     } finally {
         loading.classList.add('hidden');

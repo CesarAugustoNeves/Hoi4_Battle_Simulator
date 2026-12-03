@@ -14,9 +14,9 @@ def simular_batalha(
     atk_efetivo = ((atk_soft_attack * 0.8) + (atk_hard_attack * 0.2)) * terrain_mod * penalidade_fortes * atk_supply * bonificacao_cas
     def_efetivo = ((def_soft_attack * 0.8) + (def_hard_attack * 0.2)) * def_supply
 
-    # Poder de resistência de cada lado
+    # Poder de resistência de cada lado (no HOI4, o terreno também afeta o breakthrough do atacante)
     def_resistencia = def_defense * (1 + (def_entrenchment * 0.02)) * FATOR_CALIBRACAO_DEFESA
-    atk_resistencia = atk_breakthrough * (1 + (atk_hardness * 0.3))
+    atk_resistencia = atk_breakthrough * (1 + (atk_hardness * 0.3)) * terrain_mod
 
     # Blindagem (Armor vs Piercing)
     multiplicador_dano_tanque = 1.5 if (atk_armor > def_piercing and atk_hardness > 0.3) else 1.0

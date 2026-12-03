@@ -117,6 +117,44 @@ class TestOtimizadorEAPI(unittest.TestCase):
 
         self.assertLessEqual(cb["status"]["custo_ic"], rec["status"]["custo_ic"])
 
+    def test_doutrina_terreno_e_cenario_dificil(self):
+        # Cenário difícil (Pântano + Forte 4 + largura 25) não deve falhar quando chance < 50%
+        res_pantano = otimizar_divisao(
+            terreno="pantano",
+            fort_level=4,
+            largura_combate=25,
+            cas_support=1,
+            inimigo="infantaria_artilharia",
+        )
+        comp_pantano = res_pantano["recomendada"]["composicao_detalhada"]
+        self.assertEqual(comp_pantano.get("tanque_pesado", 0), 0)
+        self.assertEqual(comp_pantano.get("tanque_leve", 0), 0)
+        self.assertEqual(comp_pantano.get("alpinistas", 0), 0)
+
+        # Montanha não deve recomendar tanques
+        res_montanha = otimizar_divisao(
+            terreno="montanha",
+            fort_level=3,
+            largura_combate=25,
+            cas_support=0,
+            inimigo="infantaria_entrincheirada",
+        )
+        comp_montanha = res_montanha["recomendada"]["composicao_detalhada"]
+        self.assertEqual(comp_montanha.get("tanque_pesado", 0), 0)
+        self.assertEqual(comp_montanha.get("tanque_leve", 0), 0)
+
+        # Planície não deve recomendar forças especiais (Alpinistas/Fuzileiros)
+        res_planicie = otimizar_divisao(
+            terreno="planicie",
+            fort_level=0,
+            largura_combate=30,
+            cas_support=0,
+            inimigo="infantaria_artilharia",
+        )
+        comp_planicie = res_planicie["recomendada"]["composicao_detalhada"]
+        self.assertEqual(comp_planicie.get("alpinistas", 0), 0)
+        self.assertEqual(comp_planicie.get("fuzileiros", 0), 0)
+
     def test_api_endpoints(self):
         client = TestClient(app)
 

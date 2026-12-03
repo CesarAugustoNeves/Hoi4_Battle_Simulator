@@ -99,11 +99,13 @@ def _montar_cenario(composicao, defensor, terreno, fort_level, cas_support, atk_
     }
 
 
-def _gerar_bases_combate(largura_maxima):
+def _gerar_bases_combate(largura_maxima, terreno):
     """
-    Gera um conjunto abrangente de composições de combate válidas próximas à largura desejada.
-    Explora divisões puras, pares e trios estratégicos (infantaria/forças especiais + apoio de fogo
-    e/ou blindados) sem explodir o espaço combinatório.
+    Gera um conjunto abrangente de composições de combate válidas próximas à largura desejada,
+    respeitando regras práticas de doutrina do HOI4:
+      - Forças Especiais entram apenas no seu terreno (Alpinistas em colina/montanha,
+        Fuzileiros em pântano), respeitando o limite de Forças Especiais do jogo;
+      - Blindados não são recomendados em Montanha e Pântano (terreno impróprio/atrito alto).
     """
     largura_minima = max(6, largura_maxima - 3)
     bases_unicas = {}
@@ -118,12 +120,26 @@ def _gerar_bases_combate(largura_maxima):
             chave = tuple(sorted(limpa.items()))
             bases_unicas[chave] = limpa
 
-    inf_tipos = ["infantaria", "alpinistas", "fuzileiros"]
-    apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_pesado"]
+    # Base de infantaria permitida para o terreno (respeita Special Forces Cap)
+    inf_tipos = ["infantaria"]
+    if terreno in ("colina", "montanha"):
+        inf_tipos.append("alpinistas")
+    if terreno == "pantano":
+        inf_tipos.append("fuzileiros")
+
+    # Apoio de fogo e blindados permitidos para o terreno
+    if terreno in ("montanha", "pantano"):
+        apoio_tipos = ["artilharia", "antitanque"]
+    elif terreno == "floresta":
+        apoio_tipos = ["artilharia", "antitanque", "tanque_leve"]
+    else:
+        apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_pesado"]
+
+    permitidos = inf_tipos + apoio_tipos
 
     # 1. Divisões puras (1 tipo)
-    for tipo, info in BATALHOES_COMBATE.items():
-        w = int(info["largura"])
+    for tipo in permitidos:
+        w = int(BATALHOES_COMBATE[tipo]["largura"])
         max_q = min(MAX_BATALHOES, largura_maxima // w)
         for q in range(max(1, largura_minima // w), max_q + 1):
             registrar({tipo: q})
@@ -142,20 +158,23 @@ def _gerar_bases_combate(largura_maxima):
                     if max_inf >= 2:
                         registrar({inf: max_inf - 1, outro: q_out})
 
-    # 3. Trios estratégicos: base de infantaria/especialista + 2 tipos complementares
+    # 3. Trios estratégicos: base de infantaria/especialista + 2 tipos complementares permitidos
     pares_extras = [
-        ("artilharia", "antitanque"),
-        ("artilharia", "tanque_leve"),
-        ("artilharia", "tanque_pesado"),
-        ("tanque_leve", "antitanque"),
-        ("tanque_pesado", "antitanque"),
+        (t1, t2)
+        for t1, t2 in [
+            ("artilharia", "antitanque"),
+            ("artilharia", "tanque_leve"),
+            ("artilharia", "tanque_pesado"),
+            ("tanque_leve", "antitanque"),
+            ("tanque_pesado", "antitanque"),
+        ]
+        if t1 in apoio_tipos and t2 in apoio_tipos
     ]
     for inf in inf_tipos:
         w_inf = int(BATALHOES_COMBATE[inf]["largura"])
         for t1, t2 in pares_extras:
             w1 = int(BATALHOES_COMBATE[t1]["largura"])
             w2 = int(BATALHOES_COMBATE[t2]["largura"])
-            # Passo 1 para larguras pequenas, passo 2 para manter busca ágil em larguras maiores
             max_q1 = min(10, largura_maxima // w1)
             max_q2 = min(8, largura_maxima // w2)
             for q1 in range(1, max_q1 + 1):
@@ -305,7 +324,7 @@ def otimizar_divisao(
     defensores = _stats_defensores(inimigo)
 
     # Fase 1: avalia todas as bases de combate sem companhias de suporte
-    bases = _gerar_bases_combate(largura_combate)
+    bases = _gerar_bases_combate(largura_combate, terreno)
     avaliadas_base = _avaliar_candidatas(bases, defensores, terreno, fort_level, cas_support, atk_supply)
 
     # Seleciona as top bases por vitória pura + top bases por custo-benefício (vitória / IC)
@@ -338,9 +357,10 @@ def otimizar_divisao(
     empate_tecnico = [x for x in avaliadas_finais if x["chance_vitoria"] >= melhor_prob - 0.005]
     recomendada = min(empate_tecnico, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
 
-    # Custo-benefício: busca a opção mais barata em IC mantendo chance competitiva (até 10 p.p. abaixo do máximo)
-    limiar_cb = max(0.5, melhor_prob - 0.10)
-    candidatas_cb = [x for x in avaliadas_finais if x["chance_vitoria"] >= limiar_cb]
+    # Custo-benefício: opção mais barata em IC mantendo chance competitiva (até 10 p.p. abaixo do máximo)
+    # Funciona mesmo em cenários muito difíceis onde a melhor chance de vitória fica abaixo de 50%
+    limiar_cb = max(0.0, melhor_prob - 0.10)
+    candidatas_cb = [x for x in avaliadas_finais if x["chance_vitoria"] >= limiar_cb] or [recomendada]
     custo_beneficio = min(candidatas_cb, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
 
     nome_inimigo = "Inimigo Misto (Todos os perfis)" if inimigo == "misto" else INIMIGOS_PADRAO[inimigo]["nome"]
