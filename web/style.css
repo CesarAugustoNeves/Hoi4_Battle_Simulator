@@ -19,7 +19,7 @@ body {
     background: linear-gradient(
         rgba(15, 18, 20, 0.80), 
         rgba(15, 18, 20, 0.90)
-    ), url('hoi4.jpg') no-repeat center center fixed;
+    ), url('img/hoi4.jpg') no-repeat center center fixed;
     background-size: cover;
     color: var(--text-main);
     line-height: 1.6;
@@ -302,13 +302,13 @@ header p {
 
 .stats-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 15px;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
 }
 
 .stat-box {
     background-color: rgba(30, 34, 36, 0.8);
-    padding: 15px;
+    padding: 12px;
     border-radius: 4px;
     text-align: center;
     border: 1px solid var(--border-color);
@@ -317,12 +317,140 @@ header p {
 .stat-label {
     display: block;
     color: var(--text-muted);
-    font-size: 0.9rem;
-    margin-bottom: 5px;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
 }
 
 .stat-value {
-    font-size: 1.5rem;
+    font-size: 1.35rem;
     font-weight: bold;
     color: var(--primary-color);
+}
+
+/* --- Novos elementos de resultado integrado --- */
+.empty-state,
+.loading-box {
+    background-color: rgba(30, 34, 36, 0.7);
+    border: 1px dashed var(--border-color);
+    border-radius: 6px;
+    padding: 28px 20px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.error-box {
+    background-color: rgba(244, 67, 54, 0.15);
+    border: 1px solid rgba(244, 67, 54, 0.5);
+    color: #ff8a80;
+    border-radius: 6px;
+    padding: 14px 16px;
+    margin-bottom: 15px;
+    font-size: 0.92rem;
+}
+
+.result-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.tab-btn {
+    padding: 10px 12px;
+    background-color: rgba(30, 34, 36, 0.85);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.tab-btn:hover {
+    border-color: var(--primary-color);
+    color: var(--text-main);
+}
+
+.tab-btn.active {
+    background-color: rgba(76, 175, 80, 0.2);
+    border-color: var(--primary-color);
+    color: #fff;
+}
+
+.highlight-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.highlight-item {
+    background: linear-gradient(180deg, #242a2d 0%, #191d1f 100%);
+    border: 1px solid #3c464b;
+    border-radius: 6px;
+    padding: 12px;
+    text-align: center;
+}
+
+.highlight-label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.highlight-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.highlight-value.victory {
+    color: var(--primary-color);
+}
+
+.explanations-box {
+    margin-top: 18px;
+    background-color: rgba(21, 24, 26, 0.85);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 14px 18px;
+}
+
+.explanations-box h3 {
+    font-size: 0.95rem;
+    color: #fff;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.explanations-box ul {
+    padding-left: 18px;
+    color: var(--text-main);
+    font-size: 0.9rem;
+}
+
+.explanations-box li {
+    margin-bottom: 5px;
+}
+
+.meta-info {
+    display: block;
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+    }
+
+    .stats-grid,
+    .highlight-bar {
+        grid-template-columns: repeat(2, 1fr);
+    }
 }

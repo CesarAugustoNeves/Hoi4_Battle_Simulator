@@ -1,0 +1,83 @@
+# HOI4 Division Optimizer
+
+Sistema de apoio à decisão e otimização de templates de divisão para **Hearts of Iron IV**, combinando extração de atributos reais dos arquivos do jogo, simulação de combate, classificação com **XGBoost** e interface web no estilo do *Division Designer*.
+
+---
+
+## Arquitetura do Projeto
+
+```text
+Hoi4_Battle_Simulator/
+├── dataset/
+│   ├── GerarStatus.py              # Extrai stats reais (1936) dos arquivos do HOI4
+│   ├── status_base_hoi4.csv        # Tabela de batalhões de combate e companhias de suporte
+│   ├── Combate.py                  # Motor matemático de simulação de batalhas
+│   ├── Gerar_Dataset.py            # Gera 15.000 batalhas balanceadas para treino
+│   └── dataset_treinamento_ia.csv  # Dataset único usado pelos notebooks de análise e ML
+├── data analysis/
+│   ├── analise_exploratoria.ipynb  # Análise exploratória dos dados
+│   └── check_data.py               # Verificação de conflitos e duplicados
+├── desenvolvendo o modelo/
+│   ├── KNN.ipynb / GridSearch_KNN.ipynb
+│   ├── random_forest.ipynb / GridSearch_RandomForest.ipynb
+│   ├── XGBClassifier.ipynb / GridSearch_XGBClassifier.ipynb
+│   └── modelo_xgb.joblib           # Modelo XGBoost treinado + ordem das 17 features
+├── backend/
+│   ├── batalhoes.py                # Regras de cálculo de divisão, terreno efetivo e custo IC
+│   ├── prever.py                   # Inferência unitária e em lote (predict_proba)
+│   ├── otimizador.py               # Busca a divisão mais eficaz e a de melhor custo-benefício
+│   └── api.py                      # API FastAPI + servidor estático do front-end
+├── web/
+│   ├── index.html                  # Interface estilo HOI4 Division Designer
+│   ├── script.js                   # Integração com /api/otimizar
+│   ├── style.css                   # Tema escuro e grade 5x5 + coluna de suporte
+│   └── img/                        # Imagens de terreno e fundo
+├── tests/
+│   └── test_projeto.py             # Testes automatizados (stats, simulador, ML, otimizador e API)
+└── requirements.txt
+```
+
+---
+
+## Unidades Modeladas (Equipamento 1936 extraído do jogo)
+
+* **Batalhões de Combate (grade 5×5, largura máxima 40):**
+  `Infantaria`, `Alpinistas` (+20% Colina, +35% Montanha), `Fuzileiros` (+30% Pântano), `Artilharia` (+10% Forte), `Antitanque` (+10% Forte, alto piercing), `Tanque Leve` e `Tanque Pesado` (+10% Forte, alta blindagem e breakthrough).
+* **Companhias de Suporte (coluna de 5 slots, largura 0, máx. 1 de cada):**
+  `Companhia de Engenharia` (+10% ataque a fortes para a divisão), `Companhia de Artilharia` e `Companhia Antiaérea`.
+
+---
+
+## Como Instalar e Rodar
+
+### 1. Instalar dependências
+```bash
+pip install -r requirements.txt
+```
+
+### 2. Iniciar a aplicação web + API
+Na raiz do repositório:
+```bash
+uvicorn backend.api:app --reload
+```
+Acesse no navegador: **http://127.0.0.1:8000**  
+Documentação interativa da API (Swagger): **http://127.0.0.1:8000/docs**
+
+### 3. Rodar os testes automatizados
+```bash
+python -m unittest discover -s tests -v
+```
+
+---
+
+## Como Reproduzir o Pipeline de Dados e Modelo (Opcional)
+
+1. **Extrair stats do HOI4** (requer o jogo instalado; o CSV já vem versionado):
+   ```bash
+   python dataset/GerarStatus.py
+   ```
+2. **Gerar o dataset sintético** (`dataset/dataset_treinamento_ia.csv`):
+   ```bash
+   python -m dataset.Gerar_Dataset
+   ```
+3. **Treinar e avaliar o XGBoost:** execute o notebook `desenvolvendo o modelo/XGBClassifier.ipynb` para gerar `desenvolvendo o modelo/modelo_xgb.joblib`.

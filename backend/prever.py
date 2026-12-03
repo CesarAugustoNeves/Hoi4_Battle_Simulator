@@ -18,6 +18,7 @@ CAMINHO_MODELO = PASTA_PROJETO / "desenvolvendo o modelo" / "modelo_xgb.joblib"
 pacote = joblib.load(CAMINHO_MODELO)
 modelo = pacote["modelo"]
 FEATURES = pacote["features"]   # as 17 colunas, na ordem usada no treino
+INDICE_VITORIA = list(modelo.classes_).index(1)
 
 
 def prever(cenario):
@@ -25,15 +26,26 @@ def prever(cenario):
     Recebe um dicionário com as 17 features de uma batalha e devolve a
     probabilidade de vitória do atacante, entre 0 e 1.
     """
-    faltando = [coluna for coluna in FEATURES if coluna not in cenario]
+    return prever_lote([cenario])[0]
+
+
+def prever_lote(cenarios):
+    """
+    Recebe uma lista de cenários (dicionários com as 17 features) e devolve
+    uma lista com a probabilidade de vitória do atacante para cada um.
+    Avaliar em lote é dezenas de vezes mais rápido do que chamar prever() em loop.
+    """
+    if not cenarios:
+        return []
+
+    primeira = cenarios[0]
+    faltando = [coluna for coluna in FEATURES if coluna not in primeira]
     if faltando:
         raise ValueError(f"Faltam as colunas: {faltando}")
 
-    # Monta uma tabela de 1 linha com as colunas na MESMA ordem do treino
-    dados = pd.DataFrame([cenario])[FEATURES]
-
-    # predict_proba devolve [chance de derrota, chance de vitória]; pegamos a vitória
-    return float(modelo.predict_proba(dados)[0, 1])
+    dados = pd.DataFrame(cenarios)[FEATURES]
+    probs = modelo.predict_proba(dados)[:, INDICE_VITORIA]
+    return [float(p) for p in probs]
 
 
 # Teste rápido: roda só quando este arquivo é executado diretamente

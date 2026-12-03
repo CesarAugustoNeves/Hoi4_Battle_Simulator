@@ -18,40 +18,52 @@
             <section class="panel input-panel">
                 <h2>Parâmetros de Combate</h2>
                 <form id="optimizer-form">
-                    
+
                     <!-- Seletor Visual de Terrenos -->
                     <div class="form-group">
                         <label>Terreno Alvo</label>
-                        <span class="field-help">Eficiência de combate das tropas e penalidades no terreno</span>
-                        <input type="hidden" id="terrain_mod" name="terrain_mod" value="1.0" required>
-                        
+                        <span class="field-help">Modificador base + bônus/penalidades reais de cada batalhão no jogo</span>
+                        <input type="hidden" id="terreno" name="terreno" value="planicie" required>
+
                         <div class="terrain-grid">
-                            <div class="terrain-card active" onclick="selecionarTerreno(this, '1.0')">
+                            <div class="terrain-card active" onclick="selecionarTerreno(this, 'planicie')">
                                 <div class="terrain-thumb" style="background-image: url('img/planicie.jpeg');"></div>
                                 <span class="terrain-title">Planície</span>
                                 <span class="terrain-badge positive">100% (Sem penalidade)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, '0.9')">
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'floresta')">
                                 <div class="terrain-thumb" style="background-image: url('img/floresta.jpeg');"></div>
                                 <span class="terrain-title">Floresta</span>
-                                <span class="terrain-badge negative">90% (-10% Ataque)</span>
+                                <span class="terrain-badge negative">90% (-10% Base)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, '0.8')">
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'colina')">
                                 <div class="terrain-thumb" style="background-image: url('img/colina.jpg');"></div>
                                 <span class="terrain-title">Colina</span>
-                                <span class="terrain-badge negative">80% (-20% Ataque)</span>
+                                <span class="terrain-badge negative">80% (-20% Base)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, '0.6')">
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'montanha')">
                                 <div class="terrain-thumb" style="background-image: url('img/montanha.jpg');"></div>
                                 <span class="terrain-title">Montanha</span>
-                                <span class="terrain-badge negative">60% (-40% Ataque)</span>
+                                <span class="terrain-badge negative">60% (-40% Base)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, '0.4')">
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'pantano')">
                                 <div class="terrain-thumb" style="background-image: url('img/pantano.jpeg');"></div>
                                 <span class="terrain-title">Pântano</span>
-                                <span class="terrain-badge negative">40% (-60% Ataque)</span>
+                                <span class="terrain-badge negative">40% (-60% Base)</span>
                             </div>
                         </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="inimigo">Inimigo Alvo (Defensor)</label>
+                        <span class="field-help">Perfil defensivo contra o qual a divisão será otimizada</span>
+                        <select id="inimigo" name="inimigo">
+                            <option value="infantaria_artilharia" selected>Infantaria + Artilharia (7/2)</option>
+                            <option value="infantaria_entrincheirada">Infantaria Entrincheirada</option>
+                            <option value="defesa_antitanque">Defesa Antitanque</option>
+                            <option value="blindada">Divisão Blindada Pesada</option>
+                            <option value="misto">Inimigo Misto (Média Geral)</option>
+                        </select>
                     </div>
 
                     <div class="form-group">
@@ -61,7 +73,8 @@
 
                     <div class="form-group">
                         <label for="combat_width">Largura de Combate (Width)</label>
-                        <input type="number" id="combat_width" name="combat_width" min="10" max="100" value="30">
+                        <span class="field-help">Entre 6 e 40 (limite físico usado no treinamento do modelo)</span>
+                        <input type="number" id="combat_width" name="combat_width" min="6" max="40" value="30">
                     </div>
 
                     <div class="form-group checkbox-group">
@@ -69,17 +82,49 @@
                         <label for="cas_support">Suporte Aéreo Próximo (CAS)</label>
                     </div>
 
-                    <button type="submit" class="btn-primary">Gerar Template Ideal</button>
+                    <button type="submit" id="btn-otimizar" class="btn-primary">Gerar Template Ideal</button>
                 </form>
             </section>
 
             <!-- Painel de Resultados -->
             <section class="panel result-panel">
                 <h2>Composição Recomendada</h2>
-                
-                <div id="loading" class="hidden">Processando algoritmo de otimização...</div>
-                
+
+                <div id="empty-state" class="empty-state">
+                    Configure o terreno, o inimigo alvo e os parâmetros à esquerda e clique em <strong>Gerar Template Ideal</strong> para consultar o modelo XGBoost.
+                </div>
+
+                <div id="loading" class="loading-box hidden">Processando centenas de composições no modelo XGBoost...</div>
+
+                <div id="error-box" class="error-box hidden"></div>
+
                 <div id="results" class="hidden">
+                    <!-- Alternador entre Mais Eficaz e Melhor Custo-Benefício -->
+                    <div class="result-tabs">
+                        <button type="button" class="tab-btn active" data-modo="recomendada" onclick="trocarModoResultado('recomendada')">
+                            Mais Eficaz
+                        </button>
+                        <button type="button" class="tab-btn" data-modo="custo_beneficio" onclick="trocarModoResultado('custo_beneficio')">
+                            Melhor Custo-Benefício (IC)
+                        </button>
+                    </div>
+
+                    <!-- Resumo de Destaque -->
+                    <div class="highlight-bar">
+                        <div class="highlight-item">
+                            <span class="highlight-label">Chance de Vitória (IA)</span>
+                            <span class="highlight-value victory" id="stat-vitoria">-</span>
+                        </div>
+                        <div class="highlight-item">
+                            <span class="highlight-label">Custo Industrial</span>
+                            <span class="highlight-value" id="stat-ic">-</span>
+                        </div>
+                        <div class="highlight-item">
+                            <span class="highlight-label">Largura de Combate</span>
+                            <span class="highlight-value" id="stat-width">-</span>
+                        </div>
+                    </div>
+
                     <!-- Layout Division Designer estilo HOI4 -->
                     <div class="hoi4-designer">
                         <div class="designer-header">
@@ -112,6 +157,10 @@
                             <span class="stat-value" id="stat-soft">-</span>
                         </div>
                         <div class="stat-box">
+                            <span class="stat-label">Hard Attack</span>
+                            <span class="stat-value" id="stat-hard">-</span>
+                        </div>
+                        <div class="stat-box">
                             <span class="stat-label">Breakthrough</span>
                             <span class="stat-value" id="stat-break">-</span>
                         </div>
@@ -119,6 +168,17 @@
                             <span class="stat-label">Defesa</span>
                             <span class="stat-value" id="stat-def">-</span>
                         </div>
+                        <div class="stat-box">
+                            <span class="stat-label">Blindagem / Piercing</span>
+                            <span class="stat-value" id="stat-armor-piercing">-</span>
+                        </div>
+                    </div>
+
+                    <!-- Explicações estratégicas geradas pelo backend -->
+                    <div class="explanations-box">
+                        <h3>Análise da Recomendação</h3>
+                        <ul id="explicacoes-lista"></ul>
+                        <span class="meta-info" id="meta-info"></span>
                     </div>
                 </div>
             </section>

@@ -1,0 +1,157 @@
+"""Testes automatizados para validar stats, simulador, modelo, otimizador e API."""
+
+import unittest
+
+from fastapi.testclient import TestClient
+
+from backend.api import app
+from backend.batalhoes import (
+    BATALHOES,
+    BATALHOES_COMBATE,
+    COMPANHIAS_SUPORTE,
+    LARGURA_MAXIMA,
+    MAX_BATALHOES,
+    MAX_SUPORTE,
+    stats_divisao,
+    terreno_efetivo,
+)
+from backend.otimizador import otimizar_divisao
+from backend.prever import prever, prever_lote
+from dataset.Combate import simular_batalha
+
+
+class TestBatalhoes(unittest.TestCase):
+    def test_carregamento_unidades(self):
+        self.assertEqual(len(BATALHOES_COMBATE), 7)
+        self.assertEqual(len(COMPANHIAS_SUPORTE), 3)
+        self.assertEqual(len(BATALHOES), 10)
+
+    def test_regras_stats_divisao_com_suporte(self):
+        comp_sem_sup = {"infantaria": 6, "tanque_pesado": 4}
+        comp_com_sup = {"infantaria": 6, "tanque_pesado": 4, "engenharia": 1, "artilharia_suporte": 1}
+
+        s_sem = stats_divisao(comp_sem_sup)
+        s_com = stats_divisao(comp_com_sup)
+
+        # Companhias de suporte têm largura 0 e não diluem hardness dos batalhões de combate
+        self.assertEqual(s_sem["largura"], 20)
+        self.assertEqual(s_com["largura"], 20)
+        self.assertAlmostEqual(s_sem["hardness"], s_com["hardness"])
+        self.assertGreater(s_com["soft_attack"], s_sem["soft_attack"])
+        self.assertGreater(s_com["custo_ic"], s_sem["custo_ic"])
+        self.assertEqual(s_com["suportes"], 2)
+
+    def test_validacoes_divisao_invalida(self):
+        with self.assertRaises(ValueError):
+            stats_divisao({"engenharia": 1})  # sem batalhão de combate
+        with self.assertRaises(ValueError):
+            stats_divisao({"infantaria": 5, "engenharia": 2})  # suporte repetido
+
+    def test_terreno_e_bonus_forte(self):
+        # Alpinistas devem ter terreno efetivo maior que infantaria na montanha
+        mod_inf = terreno_efetivo({"infantaria": 10}, "montanha")
+        mod_alp = terreno_efetivo({"alpinistas": 10}, "montanha")
+        self.assertGreater(mod_alp, mod_inf)
+
+        # Fuzileiros devem ter terreno efetivo maior que infantaria no pântano
+        mod_fuz = terreno_efetivo({"fuzileiros": 10}, "pantano")
+        self.assertGreater(mod_fuz, terreno_efetivo({"infantaria": 10}, "pantano"))
+
+        # Engenharia deve aumentar modificador quando fort_level > 0
+        mod_sem_eng = terreno_efetivo({"infantaria": 10}, "planicie", fort_level=3)
+        mod_com_eng = terreno_efetivo({"infantaria": 10, "engenharia": 1}, "planicie", fort_level=3)
+        self.assertGreater(mod_com_eng, mod_sem_eng)
+
+
+class TestCombateEPrevisao(unittest.TestCase):
+    def setUp(self):
+        self.cenario = {
+            "atk_soft_attack": 176.0, "atk_hard_attack": 57.0, "atk_breakthrough": 75.35,
+            "atk_org": 40.0, "atk_armor": 35.0, "atk_hardness": 0.45, "atk_supply": 0.9,
+            "def_defense": 180.0, "def_soft_attack": 90.0, "def_hard_attack": 15.0,
+            "def_org": 50.0, "def_piercing": 10.0, "def_entrenchment": 12, "def_supply": 0.9,
+            "terrain_mod": 0.9, "fort_level": 0, "cas_support": 1,
+        }
+
+    def test_simular_batalha_bonus_blindagem(self):
+        res = simular_batalha(**self.cenario)
+        self.assertIn(res["victory"], (0, 1))
+        self.assertEqual(res["multiplicador_dano_tanque"], 1.5)
+
+    def test_prever_e_prever_lote(self):
+        p1 = prever(self.cenario)
+        lote = prever_lote([self.cenario, self.cenario])
+        self.assertGreaterEqual(p1, 0.0)
+        self.assertLessEqual(p1, 1.0)
+        self.assertEqual(len(lote), 2)
+        self.assertAlmostEqual(p1, lote[0], places=6)
+
+    def test_prever_coluna_faltando(self):
+        incompleto = dict(self.cenario)
+        del incompleto["atk_org"]
+        with self.assertRaises(ValueError):
+            prever(incompleto)
+
+
+class TestOtimizadorEAPI(unittest.TestCase):
+    def test_otimizador_respeita_restricoes(self):
+        res = otimizar_divisao(
+            terreno="montanha",
+            fort_level=2,
+            largura_combate=25,
+            cas_support=0,
+            inimigo="infantaria_entrincheirada",
+        )
+        rec = res["recomendada"]
+        cb = res["custo_beneficio"]
+
+        for opcao in (rec, cb):
+            st = opcao["status"]
+            self.assertLessEqual(st["largura"], 25)
+            self.assertLessEqual(st["largura"], LARGURA_MAXIMA)
+            self.assertLessEqual(st["batalhoes"], MAX_BATALHOES)
+            self.assertLessEqual(st["suportes"], MAX_SUPORTE)
+            self.assertGreaterEqual(opcao["chance_vitoria"], 0.0)
+            self.assertLessEqual(opcao["chance_vitoria"], 100.0)
+            self.assertTrue(len(opcao["explicacoes"]) >= 1)
+
+        self.assertLessEqual(cb["status"]["custo_ic"], rec["status"]["custo_ic"])
+
+    def test_api_endpoints(self):
+        client = TestClient(app)
+
+        r_saude = client.get("/api/saude")
+        self.assertEqual(r_saude.status_code, 200)
+        self.assertEqual(r_saude.json()["status"], "ok")
+
+        r_opcoes = client.get("/api/opcoes")
+        self.assertEqual(r_opcoes.status_code, 200)
+        self.assertIn("montanha", r_opcoes.json()["terrenos"])
+
+        r_otim = client.post(
+            "/api/otimizar",
+            json={
+                "terreno": "pantano",
+                "fort_level": 0,
+                "combat_width": 24,
+                "cas_support": 0,
+                "inimigo": "infantaria_entrincheirada",
+            },
+        )
+        self.assertEqual(r_otim.status_code, 200)
+        body = r_otim.json()
+        self.assertIn("recomendada", body)
+        self.assertIn("custo_beneficio", body)
+
+        # Largura acima de 40 deve ser rejeitada com 422
+        r_inv = client.post("/api/otimizar", json={"terreno": "planicie", "combat_width": 80})
+        self.assertEqual(r_inv.status_code, 422)
+
+        # Front-end servido na raiz
+        r_web = client.get("/")
+        self.assertEqual(r_web.status_code, 200)
+        self.assertIn("HOI4 Division Optimizer", r_web.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
