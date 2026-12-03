@@ -28,25 +28,32 @@ if len(sys.argv) > 1:
 pasta_equipamentos = os.path.join(pasta_unidades, "equipment")
 pasta_modulos = os.path.join(pasta_equipamentos, "modules")
 
-# Batalhões usados no projeto, com o equipamento do início do jogo (1936)
+# Unidades usadas no projeto, com o equipamento do início do jogo (1936)
 BATALHOES = {
-    "infantaria": {"arquivo": "infantry.txt", "sub_unit": "infantry", "equipamento": "infantry_equipment_1"},
-    "alpinistas": {"arquivo": "infantry.txt", "sub_unit": "mountaineers", "equipamento": "infantry_equipment_1"},
-    "fuzileiros": {"arquivo": "infantry.txt", "sub_unit": "marine", "equipamento": "infantry_equipment_1"},
-    "artilharia": {"arquivo": "artillery_brigade.txt", "sub_unit": "artillery_brigade", "equipamento": "artillery_equipment_1"},
-    "antitanque": {"arquivo": "anti_tank_brigade.txt", "sub_unit": "anti_tank_brigade", "equipamento": "anti_tank_equipment_1"},
+    # Regimentos de combate (vão na grade 5x5)
+    "infantaria": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "infantry", "equipamento": "infantry_equipment_1"},
+    "alpinistas": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "mountaineers", "equipamento": "infantry_equipment_1"},
+    "fuzileiros": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "marine", "equipamento": "infantry_equipment_1"},
+    "artilharia": {"tipo": "combate", "arquivo": "artillery_brigade.txt", "sub_unit": "artillery_brigade", "equipamento": "artillery_equipment_1"},
+    "antitanque": {"tipo": "combate", "arquivo": "anti_tank_brigade.txt", "sub_unit": "anti_tank_brigade", "equipamento": "anti_tank_equipment_1"},
     # Tanques não têm equipamento pronto: cada país monta o seu no designer.
     # Usamos os chassis iniciais (1934/1936) com módulos padrão do início do jogo.
     "tanque_leve": {
+        "tipo": "combate",
         "arquivo": "light_armor.txt", "sub_unit": "light_armor", "equipamento": "light_tank_chassis_1",
         "modulos": ["tank_light_one_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
                     "tank_gasoline_engine", "tank_heavy_machine_gun"],
     },
     "tanque_pesado": {
+        "tipo": "combate",
         "arquivo": "heavy_armor.txt", "sub_unit": "heavy_armor", "equipamento": "heavy_tank_chassis_1",
         "modulos": ["tank_heavy_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
                     "tank_gasoline_engine", "tank_small_cannon"],
     },
+    # Companhias de suporte (vão na coluna de 5 slots, largura = 0, máx. 1 de cada)
+    "engenharia": {"tipo": "suporte", "arquivo": "engineer.txt", "sub_unit": "engineer", "equipamento": "infantry_equipment_1"},
+    "artilharia_suporte": {"tipo": "suporte", "arquivo": "artillery.txt", "sub_unit": "artillery", "equipamento": "artillery_equipment_1"},
+    "antiaerea_suporte": {"tipo": "suporte", "arquivo": "anti-air.txt", "sub_unit": "anti_air", "equipamento": "anti_air_equipment_1"},
 }
 
 # Stats de equipamento que o projeto usa (nome no jogo -> nome no projeto)
@@ -188,12 +195,21 @@ def gerar_tabela():
             if chave != "build_cost_ic" and isinstance(sub_unit.get(chave), (int, float)):
                 stats[chave] *= 1 + sub_unit[chave]
 
-        # Custo industrial (IC) total de um batalhão = custo de 1 equipamento * quantidade exigida
-        qtd_equipamento = sum(v for v in sub_unit.get("need", {}).values() if isinstance(v, (int, float)))
-        stats["build_cost_ic"] *= qtd_equipamento
+        # Custo industrial (IC) total de uma unidade = soma de (qtd * custo unitário) de cada equipamento em need
+        arquetipo_principal = equipamentos[info["equipamento"]].get("archetype", info["equipamento"])
+        custo_total = 0.0
+        for eq_arq, qtd in sub_unit.get("need", {}).items():
+            if not isinstance(qtd, (int, float)):
+                continue
+            if eq_arq == arquetipo_principal:
+                custo_total += qtd * stats["build_cost_ic"]
+            elif eq_arq in equipamentos:
+                custo_total += qtd * stats_do_equipamento(eq_arq, equipamentos)["build_cost_ic"]
+        stats["build_cost_ic"] = custo_total
 
         linha = {
             "batalhao": nome_projeto,
+            "tipo": info["tipo"],
             "sub_unit_jogo": info["sub_unit"],
             "equipamento_jogo": info["equipamento"],
             "largura": sub_unit["combat_width"],

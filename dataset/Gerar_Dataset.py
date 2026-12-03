@@ -4,7 +4,15 @@ from pathlib import Path
 import pandas as pd
 
 from dataset.Combate import simular_batalha
-from backend.batalhoes import BATALHOES, TERRENOS, LARGURA_MAXIMA, MAX_BATALHOES, stats_divisao, terreno_efetivo
+from backend.batalhoes import (
+    BATALHOES_COMBATE,
+    COMPANHIAS_SUPORTE,
+    TERRENOS,
+    LARGURA_MAXIMA,
+    MAX_BATALHOES,
+    stats_divisao,
+    terreno_efetivo,
+)
 
 # Semente fixa: rodar de novo gera exatamente o mesmo dataset
 random.seed(42)
@@ -16,15 +24,15 @@ quantidade_batalhas = 15000
 def sortear_divisao():
     """
     Sorteia uma divisão entre todas as que o site permite montar:
-    pelo menos 1 batalhão, no máximo 25 batalhões e largura de combate até 40.
+    pelo menos 1 batalhão de combate, no máximo 25 batalhões, largura até 40
+    e de 0 a 3 companhias de suporte (no máximo 1 de cada).
 
     Combina dois modos para cobrir bem tanto divisões jogáveis quanto casos extremos:
       - 70% divisões com base de infantaria/forças especiais ou blindados (organização
         realista e chance real de vir sem antitanque, ativando a mecânica de blindagem);
-      - 30% subconjunto aleatório livre de 1 a 4 tipos (para o modelo também aprender
-        o comportamento de composições extremas ou sem organização).
+      - 30% subconjunto aleatório livre de 1 a 4 tipos de combate.
     """
-    tipos = list(BATALHOES)
+    tipos = list(BATALHOES_COMBATE)
     inf_base = ["infantaria", "alpinistas", "fuzileiros"]
     tanque_base = ["tanque_leve", "tanque_pesado"]
 
@@ -47,12 +55,20 @@ def sortear_divisao():
     while True:
         divisao = {tipo: 0 for tipo in tipos}
         for tipo in tipos_ativos:
-            maximo = min(MAX_BATALHOES, LARGURA_MAXIMA // int(BATALHOES[tipo]["largura"]))
+            maximo = min(MAX_BATALHOES, LARGURA_MAXIMA // int(BATALHOES_COMBATE[tipo]["largura"]))
             divisao[tipo] = random.randint(1, maximo)
         total = sum(divisao.values())
-        largura = sum(BATALHOES[tipo]["largura"] * qtd for tipo, qtd in divisao.items())
+        largura = sum(BATALHOES_COMBATE[tipo]["largura"] * qtd for tipo, qtd in divisao.items())
         if 0 < total <= MAX_BATALHOES and largura <= LARGURA_MAXIMA:
-            return divisao
+            break
+
+    # Adiciona de 0 até todas as companhias de suporte disponíveis (largura 0, máx. 1 de cada)
+    suportes_disponiveis = list(COMPANHIAS_SUPORTE)
+    qtd_suportes = random.randint(0, len(suportes_disponiveis))
+    for sup in random.sample(suportes_disponiveis, qtd_suportes):
+        divisao[sup] = 1
+
+    return divisao
 
 
 print(f"Gerando {quantidade_batalhas} batalhas simuladas...")
