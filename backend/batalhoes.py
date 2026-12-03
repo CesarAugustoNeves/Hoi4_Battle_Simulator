@@ -24,8 +24,30 @@ LARGURA_MAXIMA = 40    # largura de combate máxima de uma divisão
 MAX_BATALHOES = 25     # a grade de regimentos do site tem 5 x 5 slots
 MAX_SUPORTE = 5        # a coluna de suporte do site tem 5 slots
 
-# Modificador de ataque de cada terreno do site, para qualquer unidade
-TERRENOS = {"planicie": 1.0, "floresta": 0.9, "colina": 0.8, "montanha": 0.6, "pantano": 0.4}
+# Todos os 8 terrenos terrestres oficiais do HOI4 (penalidade base de ataque de common/terrain/00_terrain.txt)
+# Guardamos o multiplicador base (1.0 + penalidade) para consulta e compatibilidade.
+TERRENOS = {
+    "planicie": 1.00,   #  0% (combat_width base 70)
+    "deserto": 1.00,    #  0% (combat_width base 70, atrito 15%)
+    "floresta": 0.85,   # -15% (combat_width base 60)
+    "colina": 0.75,     # -25% (combat_width base 70)
+    "urbano": 0.70,     # -30% (combat_width base 80)
+    "selva": 0.70,      # -30% (combat_width base 60, atrito 20%)
+    "pantano": 0.60,    # -40% (combat_width base 50, atrito 35%)
+    "montanha": 0.50,   # -50% (combat_width base 50, atrito 30%)
+}
+
+# Metadados oficiais de cada terreno (common/terrain/00_terrain.txt)
+TERRENOS_INFO = {
+    "planicie": {"nome": "Planície", "penalidade_ataque": 0.00, "largura_terreno": 70, "atrito": 0.00},
+    "deserto":  {"nome": "Deserto",  "penalidade_ataque": 0.00, "largura_terreno": 70, "atrito": 0.15},
+    "floresta": {"nome": "Floresta", "penalidade_ataque": -0.15, "largura_terreno": 60, "atrito": 0.00},
+    "colina":   {"nome": "Colina",   "penalidade_ataque": -0.25, "largura_terreno": 70, "atrito": 0.00},
+    "urbano":   {"nome": "Urbano",   "penalidade_ataque": -0.30, "largura_terreno": 80, "atrito": 0.00},
+    "selva":    {"nome": "Selva",    "penalidade_ataque": -0.30, "largura_terreno": 60, "atrito": 0.20},
+    "pantano":  {"nome": "Pântano",  "penalidade_ataque": -0.40, "largura_terreno": 50, "atrito": 0.35},
+    "montanha": {"nome": "Montanha", "penalidade_ataque": -0.50, "largura_terreno": 50, "atrito": 0.30},
+}
 
 # Textos para o site (o que não vem do jogo)
 TEXTOS = {
@@ -120,33 +142,44 @@ def stats_divisao(composicao):
 
 def terreno_efetivo(composicao, terreno, fort_level=0):
     """
-    Modificador de terreno (e de ataque a fortes, quando fort_level > 0) de uma divisão.
+    Modificador de terreno (e de ataque a fortes, quando fort_level > 0) de uma divisão,
+    seguindo a regra aditiva oficial do Hearts of Iron IV (Wiki / common/terrain/00_terrain.txt):
 
-    O Combate.py aplica um único modificador à divisão inteira. No jogo, cada batalhão de
-    combate tem penalidade/bônus próprio por terreno (ex.: alpinistas +35% na montanha,
-    tanque pesado -40% na floresta) e contra fortes (ex.: artilharia e tanque pesado +10%),
-    enquanto a companhia de engenharia concede bônus de ataque a fortes (+10%) para a divisão.
+      mod_terreno = max(0.10, 1.0 + penalidade_base_terreno + media(bonus_terreno_batalhoes_combate))
+
+    Exemplos reais:
+      - 100% Fuzileiros no Pântano (-40% base + 30% fuzileiros) = 0.90 (-10%)
+      - 100% Alpinistas na Montanha (-50% base + 35% alpinistas) = 0.85 (-15%)
+      - 100% Tanque Pesado na Selva (-30% base - 60% tanque pesado) = 0.10 (-90%)
+
+    Quando fort_level > 0, aplicamos também a média de ataque a fortes dos batalhões de combate
+    mais o bônus global (+10%) da Companhia de Engenharia, se presente.
     """
-    peso_total = 0.0
-    peso_com_modificador = 0.0
+    total_combate = 0
+    soma_terreno = 0.0
+    soma_forte = 0.0
+
     for tipo, qtd in composicao.items():
         if qtd <= 0:
             continue
         b = BATALHOES[tipo]
         if b["tipo"] != "combate":
             continue
-        ataque = qtd * (b["soft_attack"] * 0.8 + b["hard_attack"] * 0.2)   # mesmo peso do Combate.py
-        mod_terreno = 1 + b["ataque_terreno"][terreno]
-        mod_forte = (1 + b["ataque_forte"]) if fort_level > 0 else 1.0
-        peso_total += ataque
-        peso_com_modificador += ataque * mod_terreno * mod_forte
-    fator = peso_com_modificador / peso_total if peso_total > 0 else 1.0
+        total_combate += qtd
+        soma_terreno += qtd * b["ataque_terreno"][terreno]
+        soma_forte += qtd * b["ataque_forte"]
 
-    # No HOI4, Companhia de Engenharia dá bônus de ataque contra fortes para a divisão inteira
-    if fort_level > 0 and composicao.get("engenharia", 0) > 0:
-        fator *= 1 + BATALHOES["engenharia"]["ataque_forte"]
+    media_terreno = (soma_terreno / total_combate) if total_combate > 0 else 0.0
+    penalidade_base = TERRENOS_INFO[terreno]["penalidade_ataque"]
+    mod = max(0.10, 1.0 + penalidade_base + media_terreno)
 
-    return TERRENOS[terreno] * fator
+    if fort_level > 0:
+        bonus_forte = (soma_forte / total_combate) if total_combate > 0 else 0.0
+        if composicao.get("engenharia", 0) > 0:
+            bonus_forte += BATALHOES["engenharia"]["ataque_forte"]
+        mod *= 1.0 + bonus_forte
+
+    return mod
 
 
 # Teste rápido: mostra a tabela e um exemplo quando este arquivo é executado diretamente

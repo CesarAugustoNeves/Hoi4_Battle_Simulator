@@ -48,14 +48,18 @@ class TestBatalhoes(unittest.TestCase):
             stats_divisao({"infantaria": 5, "engenharia": 2})  # suporte repetido
 
     def test_terreno_e_bonus_forte(self):
-        # Alpinistas devem ter terreno efetivo maior que infantaria na montanha
-        mod_inf = terreno_efetivo({"infantaria": 10}, "montanha")
-        mod_alp = terreno_efetivo({"alpinistas": 10}, "montanha")
-        self.assertGreater(mod_alp, mod_inf)
+        # Fuzileiros no pântano (-40% base + 30% fuzileiros = 0.90) vs Infantaria (0.60)
+        self.assertAlmostEqual(terreno_efetivo({"infantaria": 10}, "pantano"), 0.60, places=3)
+        self.assertAlmostEqual(terreno_efetivo({"fuzileiros": 10}, "pantano"), 0.90, places=3)
 
-        # Fuzileiros devem ter terreno efetivo maior que infantaria no pântano
-        mod_fuz = terreno_efetivo({"fuzileiros": 10}, "pantano")
-        self.assertGreater(mod_fuz, terreno_efetivo({"infantaria": 10}, "pantano"))
+        # Alpinistas na montanha (-50% base + 35% alpinistas = 0.85) vs Infantaria (0.50)
+        self.assertAlmostEqual(terreno_efetivo({"infantaria": 10}, "montanha"), 0.50, places=3)
+        self.assertAlmostEqual(terreno_efetivo({"alpinistas": 10}, "montanha"), 0.85, places=3)
+
+        # Novos terrenos oficiais (deserto, urbano, selva)
+        self.assertAlmostEqual(terreno_efetivo({"infantaria": 10}, "deserto"), 1.00, places=3)
+        self.assertAlmostEqual(terreno_efetivo({"infantaria": 10}, "urbano"), 0.70, places=3)
+        self.assertAlmostEqual(terreno_efetivo({"tanque_pesado": 10}, "selva"), 0.10, places=3)
 
         # Engenharia deve aumentar modificador quando fort_level > 0
         mod_sem_eng = terreno_efetivo({"infantaria": 10}, "planicie", fort_level=3)

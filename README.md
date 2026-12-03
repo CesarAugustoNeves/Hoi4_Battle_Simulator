@@ -44,7 +44,9 @@ Hoi4_Battle_Simulator/
 * **Batalhões de Combate (grade 5×5, largura máxima 40):**
   `Infantaria`, `Alpinistas` (+20% Colina, +35% Montanha), `Fuzileiros` (+30% Pântano), `Artilharia` (+10% Forte), `Antitanque` (+10% Forte, alto piercing), `Tanque Leve`, `Tanque Médio` e `Tanque Pesado` (+10% Forte, alta blindagem).
 * **Companhias de Suporte (coluna de 5 slots, largura 0, máx. 1 de cada):**
-  `Companhia de Engenharia` (+10% ataque a fortes para a divisão), `Companhia de Artilharia` e `Companhia Antiaérea`.
+  `Companhia de Engenharia` (+10% ataque a fortes para a divisão), `Companhia de Artilharia` e `Companhia Antiaérea` (reduz até 75% do impacto do CAS inimigo).
+* **Todos os 8 Terrenos Terrestres Oficiais (`common/terrain/00_terrain.txt`):**
+  `Planície` (0%), `Deserto` (0%, atrito 15%), `Floresta` (-15%), `Colina` (-25%), `Urbano` (-30%), `Selva` (-30%, atrito 20%), `Pântano` (-40%, atrito 35%) e `Montanha` (-50%, atrito 30%), com cálculo aditivo oficial de bônus/penalidades por batalhão.
 
 ---
 

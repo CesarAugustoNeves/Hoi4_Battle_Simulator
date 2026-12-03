@@ -15,6 +15,7 @@ from backend.batalhoes import (
     LARGURA_MAXIMA,
     MAX_BATALHOES,
     TERRENOS,
+    TERRENOS_INFO,
     stats_divisao,
     terreno_efetivo,
 )
@@ -130,11 +131,12 @@ def _gerar_bases_combate(largura_maxima, terreno):
         inf_tipos.append("fuzileiros")
 
     # Apoio de fogo e blindados permitidos para o terreno
-    if terreno in ("montanha", "pantano"):
+    if terreno in ("montanha", "pantano", "selva"):
         apoio_tipos = ["artilharia", "antitanque"]
-    elif terreno == "floresta":
+    elif terreno in ("floresta", "urbano"):
         apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio"]
     else:
+        # Planície, Deserto e Colina
         apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio", "tanque_pesado"]
 
     permitidos = inf_tipos + apoio_tipos
@@ -241,20 +243,19 @@ def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, 
     st = item["stats"]
     explicacoes = []
 
-    nomes_terreno = {
-        "planicie": "Planície",
-        "floresta": "Floresta",
-        "colina": "Colina",
-        "montanha": "Montanha",
-        "pantano": "Pântano",
-    }
-    nome_t = nomes_terreno[terreno]
+    nome_t = TERRENOS_INFO[terreno]["nome"]
 
     if comp.get("alpinistas", 0) > 0 and terreno in ("colina", "montanha"):
         bonus = int(BATALHOES["alpinistas"]["ataque_terreno"][terreno] * 100)
-        explicacoes.append(f"Alpinistas aproveitam +{bonus}% de ataque em {nome_t} e alta organização (70).")
+        explicacoes.append(f"Alpinistas aproveitam +{bonus}% de ataque em {nome_t} (reduzindo a penalidade do terreno) e alta organização (70).")
     elif comp.get("fuzileiros", 0) > 0 and terreno == "pantano":
-        explicacoes.append("Fuzileiros aproveitam +30% de ataque em Pântano e alta organização (70).")
+        explicacoes.append("Fuzileiros somam +30% no Pântano (-40% base + 30% = apenas -10% de penalidade) com alta organização (70).")
+    elif terreno == "urbano" and comp.get("artilharia", 0) > 0:
+        explicacoes.append("Em combate Urbano (-30%), Infantaria e Artilharia não sofrem penalidade extra (enquanto tanques perdem -40% a -50%).")
+    elif terreno == "selva":
+        explicacoes.append("Na Selva (-30% base e 20% de atrito), infantaria evita as penalidades severas de blindados (-30% a -60%).")
+    elif terreno == "deserto":
+        explicacoes.append("No Deserto (0% penalidade de ataque, 15% de atrito), blindados operam sem redução ofensiva de terreno.")
 
     if fort_level > 0:
         quebra_fortes = [BATALHOES[k]["nome"] for k, v in comp.items() if v > 0 and BATALHOES[k]["ataque_forte"] > 0]
@@ -337,9 +338,13 @@ def otimizar_divisao(
 
     defensores = _stats_defensores(inimigo)
 
+    # Ajusta suprimento efetivo conforme atrito real do terreno (ex.: deserto 15%, selva 20%, montanha 30%, pântano 35%)
+    atrito = TERRENOS_INFO[terreno]["atrito"]
+    atk_supply_efetivo = round(max(0.65, atk_supply - atrito * 0.25), 2)
+
     # Fase 1: avalia todas as bases de combate sem companhias de suporte
     bases = _gerar_bases_combate(largura_combate, terreno)
-    avaliadas_base = _avaliar_candidatas(bases, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply)
+    avaliadas_base = _avaliar_candidatas(bases, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo)
 
     # Seleciona as top bases por vitória pura + top bases por custo-benefício (vitória / IC)
     top_vitoria = sorted(avaliadas_base, key=lambda x: (-x["chance_vitoria"], x["stats"]["custo_ic"]))[:25]
@@ -364,7 +369,7 @@ def otimizar_divisao(
                     comp[sup_nome] = 1
             candidatas_finais.append(comp)
 
-    avaliadas_finais = _avaliar_candidatas(candidatas_finais, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply)
+    avaliadas_finais = _avaliar_candidatas(candidatas_finais, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo)
 
     # Recomendada: melhor chance de vitória; se houver empate técnico (diferença <= 0.5 p.p.), escolhe menor IC
     melhor_prob = max(x["chance_vitoria"] for x in avaliadas_finais)

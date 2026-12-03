@@ -19,37 +19,52 @@
                 <h2>Parâmetros de Combate</h2>
                 <form id="optimizer-form">
 
-                    <!-- Seletor Visual de Terrenos -->
+                    <!-- Seletor Visual de Terrenos (Todos os 8 terrenos terrestres oficiais do HOI4) -->
                     <div class="form-group">
                         <label>Terreno Alvo</label>
-                        <span class="field-help">Modificador base + bônus/penalidades reais de cada batalhão no jogo</span>
+                        <span class="field-help">Valores oficiais de 00_terrain.txt + bônus/penalidades aditivos de cada batalhão</span>
                         <input type="hidden" id="terreno" name="terreno" value="planicie" required>
 
                         <div class="terrain-grid">
                             <div class="terrain-card active" onclick="selecionarTerreno(this, 'planicie')">
                                 <div class="terrain-thumb" style="background-image: url('img/planicie.jpeg');"></div>
                                 <span class="terrain-title">Planície</span>
-                                <span class="terrain-badge positive">100% (Sem penalidade)</span>
+                                <span class="terrain-badge positive">0% (W: 70)</span>
+                            </div>
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'deserto')">
+                                <div class="terrain-thumb thumb-deserto" style="background-image: url('img/deserto.jpg');"></div>
+                                <span class="terrain-title">Deserto</span>
+                                <span class="terrain-badge neutral">0% • Atrito 15%</span>
                             </div>
                             <div class="terrain-card" onclick="selecionarTerreno(this, 'floresta')">
                                 <div class="terrain-thumb" style="background-image: url('img/floresta.jpeg');"></div>
                                 <span class="terrain-title">Floresta</span>
-                                <span class="terrain-badge negative">90% (-10% Base)</span>
+                                <span class="terrain-badge negative">-15% (W: 60)</span>
                             </div>
                             <div class="terrain-card" onclick="selecionarTerreno(this, 'colina')">
                                 <div class="terrain-thumb" style="background-image: url('img/colina.jpg');"></div>
                                 <span class="terrain-title">Colina</span>
-                                <span class="terrain-badge negative">80% (-20% Base)</span>
+                                <span class="terrain-badge negative">-25% (W: 70)</span>
                             </div>
-                            <div class="terrain-card" onclick="selecionarTerreno(this, 'montanha')">
-                                <div class="terrain-thumb" style="background-image: url('img/montanha.jpg');"></div>
-                                <span class="terrain-title">Montanha</span>
-                                <span class="terrain-badge negative">60% (-40% Base)</span>
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'urbano')">
+                                <div class="terrain-thumb thumb-urbano" style="background-image: url('img/urbano.jpg');"></div>
+                                <span class="terrain-title">Urbano</span>
+                                <span class="terrain-badge negative">-30% (W: 80)</span>
+                            </div>
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'selva')">
+                                <div class="terrain-thumb thumb-selva" style="background-image: url('img/selva.jpg');"></div>
+                                <span class="terrain-title">Selva</span>
+                                <span class="terrain-badge negative">-30% (W: 60)</span>
                             </div>
                             <div class="terrain-card" onclick="selecionarTerreno(this, 'pantano')">
                                 <div class="terrain-thumb" style="background-image: url('img/pantano.jpeg');"></div>
                                 <span class="terrain-title">Pântano</span>
-                                <span class="terrain-badge negative">40% (-60% Base)</span>
+                                <span class="terrain-badge negative">-40% (W: 50)</span>
+                            </div>
+                            <div class="terrain-card" onclick="selecionarTerreno(this, 'montanha')">
+                                <div class="terrain-thumb" style="background-image: url('img/montanha.jpg');"></div>
+                                <span class="terrain-title">Montanha</span>
+                                <span class="terrain-badge negative">-50% (W: 50)</span>
                             </div>
                         </div>
                     </div>

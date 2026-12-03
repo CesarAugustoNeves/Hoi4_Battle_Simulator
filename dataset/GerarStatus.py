@@ -75,8 +75,17 @@ STATS = {
     "build_cost_ic": "custo_ic",
 }
 
-# Terrenos do site (nome no jogo -> nome no projeto)
-TERRENOS = {"plains": "planicie", "forest": "floresta", "hills": "colina", "mountain": "montanha", "marsh": "pantano"}
+# Todos os 8 terrenos terrestres oficiais do HOI4 (common/terrain/00_terrain.txt -> nome no projeto)
+TERRENOS = {
+    "plains": "planicie",
+    "desert": "deserto",
+    "forest": "floresta",
+    "hills": "colina",
+    "urban": "urbano",
+    "jungle": "selva",
+    "marsh": "pantano",
+    "mountain": "montanha",
+}
 
 
 # ---------------------------------------------------------------------------

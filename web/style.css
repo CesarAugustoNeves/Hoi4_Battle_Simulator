@@ -101,7 +101,7 @@ header p {
 /* --- Cards de Terreno --- */
 .terrain-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
     margin-top: 6px;
 }
@@ -161,10 +161,28 @@ header p {
     border: 1px solid rgba(76, 175, 80, 0.4);
 }
 
+.terrain-badge.neutral {
+    background-color: rgba(255, 193, 7, 0.18);
+    color: #ffd54f;
+    border: 1px solid rgba(255, 193, 7, 0.4);
+}
+
 .terrain-badge.negative {
     background-color: rgba(244, 67, 54, 0.2);
     color: #ff6b6b;
     border: 1px solid rgba(244, 67, 54, 0.4);
+}
+
+.thumb-deserto {
+    background-color: #c29b61;
+}
+
+.thumb-urbano {
+    background-color: #545b62;
+}
+
+.thumb-selva {
+    background-color: #254d32;
 }
 
 /* --- Layout HOI4 Division Designer --- */
