@@ -34,7 +34,7 @@ def sortear_divisao():
     """
     tipos = list(BATALHOES_COMBATE)
     inf_base = ["infantaria", "alpinistas", "fuzileiros"]
-    tanque_base = ["tanque_leve", "tanque_pesado"]
+    tanque_base = ["tanque_leve", "tanque_medio", "tanque_pesado"]
 
     if random.random() < 0.7:
         # Escolhe uma base com organização (infantaria/especialistas, blindados ou ambos)

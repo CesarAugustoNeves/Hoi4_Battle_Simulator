@@ -131,9 +131,9 @@ def _gerar_bases_combate(largura_maxima, terreno):
     if terreno in ("montanha", "pantano"):
         apoio_tipos = ["artilharia", "antitanque"]
     elif terreno == "floresta":
-        apoio_tipos = ["artilharia", "antitanque", "tanque_leve"]
+        apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio"]
     else:
-        apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_pesado"]
+        apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio", "tanque_pesado"]
 
     permitidos = inf_tipos + apoio_tipos
 
@@ -164,8 +164,10 @@ def _gerar_bases_combate(largura_maxima, terreno):
         for t1, t2 in [
             ("artilharia", "antitanque"),
             ("artilharia", "tanque_leve"),
+            ("artilharia", "tanque_medio"),
             ("artilharia", "tanque_pesado"),
             ("tanque_leve", "antitanque"),
+            ("tanque_medio", "antitanque"),
             ("tanque_pesado", "antitanque"),
         ]
         if t1 in apoio_tipos and t2 in apoio_tipos

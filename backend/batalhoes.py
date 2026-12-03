@@ -35,6 +35,7 @@ TEXTOS = {
     "artilharia": ("Artilharia", "Muito dano contra infantaria e +10% contra fortes, mas não tem organização própria."),
     "antitanque": ("Antitanque", "Especializado em furar blindagem e +10% contra fortes. Pouca utilidade contra infantaria."),
     "tanque_leve": ("Tanque Leve", "Blindado ágil e mais barato para romper linhas, mas com pouca organização."),
+    "tanque_medio": ("Tanque Médio", "O blindado mais versátil do jogo: alto ataque, ótimo breakthrough, boa blindagem e custo equilibrado."),
     "tanque_pesado": ("Tanque Pesado", "Blindagem altíssima, ótimo breakthrough e +10% contra fortes, mas caro e penalizado em terrenos difíceis."),
     "engenharia": ("Companhia de Engenharia", "Suporte (largura 0) que adiciona defesa, organização razoável e +10% de ataque contra fortes para a divisão."),
     "artilharia_suporte": ("Companhia de Artilharia", "Suporte (largura 0) barato que adiciona bom soft attack sem ocupar espaço na grade de combate."),

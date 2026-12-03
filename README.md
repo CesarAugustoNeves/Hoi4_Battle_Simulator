@@ -42,7 +42,7 @@ Hoi4_Battle_Simulator/
 ## Unidades Modeladas (Equipamento 1936 extraído do jogo)
 
 * **Batalhões de Combate (grade 5×5, largura máxima 40):**
-  `Infantaria`, `Alpinistas` (+20% Colina, +35% Montanha), `Fuzileiros` (+30% Pântano), `Artilharia` (+10% Forte), `Antitanque` (+10% Forte, alto piercing), `Tanque Leve` e `Tanque Pesado` (+10% Forte, alta blindagem e breakthrough).
+  `Infantaria`, `Alpinistas` (+20% Colina, +35% Montanha), `Fuzileiros` (+30% Pântano), `Artilharia` (+10% Forte), `Antitanque` (+10% Forte, alto piercing), `Tanque Leve`, `Tanque Médio` e `Tanque Pesado` (+10% Forte, alta blindagem).
 * **Companhias de Suporte (coluna de 5 slots, largura 0, máx. 1 de cada):**
   `Companhia de Engenharia` (+10% ataque a fortes para a divisão), `Companhia de Artilharia` e `Companhia Antiaérea`.
 

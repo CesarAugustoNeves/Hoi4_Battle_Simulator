@@ -22,9 +22,9 @@ from dataset.Combate import simular_batalha
 
 class TestBatalhoes(unittest.TestCase):
     def test_carregamento_unidades(self):
-        self.assertEqual(len(BATALHOES_COMBATE), 7)
+        self.assertEqual(len(BATALHOES_COMBATE), 8)
         self.assertEqual(len(COMPANHIAS_SUPORTE), 3)
-        self.assertEqual(len(BATALHOES), 10)
+        self.assertEqual(len(BATALHOES), 11)
 
     def test_regras_stats_divisao_com_suporte(self):
         comp_sem_sup = {"infantaria": 6, "tanque_pesado": 4}

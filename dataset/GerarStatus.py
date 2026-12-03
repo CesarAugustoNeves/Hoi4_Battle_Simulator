@@ -44,6 +44,12 @@ BATALHOES = {
         "modulos": ["tank_light_one_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
                     "tank_gasoline_engine", "tank_heavy_machine_gun"],
     },
+    "tanque_medio": {
+        "tipo": "combate",
+        "arquivo": "medium_armor.txt", "sub_unit": "medium_armor", "equipamento": "medium_tank_chassis_1",
+        "modulos": ["tank_medium_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
+                    "tank_gasoline_engine", "tank_medium_cannon"],
+    },
     "tanque_pesado": {
         "tipo": "combate",
         "arquivo": "heavy_armor.txt", "sub_unit": "heavy_armor", "equipamento": "heavy_tank_chassis_1",
