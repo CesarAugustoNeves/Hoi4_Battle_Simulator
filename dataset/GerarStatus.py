@@ -1,37 +1,208 @@
+"""
+Extrai dos arquivos do Hearts of Iron IV os stats dos batalhões usados no projeto
+e salva em status_base_hoi4.csv.
+
+Como o jogo define um batalhão:
+  - O BATALHÃO (common/units/*.txt, bloco "sub_units") define largura, organização,
+    modificadores próprios (ex.: tanque leve +15% de breakthrough) e penalidades de terreno.
+  - O EQUIPAMENTO (common/units/equipment/*.txt) define ataque, defesa, blindagem etc.
+    Cada versão do equipamento herda os valores da versão anterior e muda alguns.
+  - O TANQUE é montado no "designer": chassi + módulos (torre, arma, motor...).
+    Os módulos somam valores (add_stats) e multiplicam valores (multiply_stats).
+
+Uso (na raiz do projeto):
+    python dataset/GerarStatus.py
+    python dataset/GerarStatus.py "D:\\outro\\caminho\\Hearts of Iron IV\\common\\units"
+"""
+
 import os
 import re
+import sys
+
 import pandas as pd
 
 pasta_unidades = r"C:\Program Files (x86)\Steam\steamapps\common\Hearts of Iron IV\common\units"
-padrao = re.compile(r'^\s*(defense|breakthrough|soft_attack|hard_attack|max_organization|armor_value)\s*=\s*([0-9.]+)', re.MULTILINE)
+if len(sys.argv) > 1:
+    pasta_unidades = sys.argv[1]
 
-# Lista vazia que vai guardar todas as unidades
-dados_extraidos = []
+pasta_equipamentos = os.path.join(pasta_unidades, "equipment")
+pasta_modulos = os.path.join(pasta_equipamentos, "modules")
 
-for nome_arquivo in os.listdir(pasta_unidades):
-    if nome_arquivo.endswith('.txt'):
-        caminho_completo = os.path.join(pasta_unidades, nome_arquivo)
-        
-        with open(caminho_completo, 'r', encoding='utf-8', errors='ignore') as arquivo:
-            conteudo = arquivo.read()
-            resultados = padrao.findall(conteudo)
-            
-            # Só processa se o regex encontrou status militares no arquivo
-            if resultados:
-                status_unidade = {'unidade': nome_arquivo.replace('.txt', '')}
-                
-                for atributo, valor in resultados:
-                    status_unidade[atributo] = float(valor)
-                    
-                dados_extraidos.append(status_unidade)
+# Batalhões usados no projeto, com o equipamento do início do jogo (1936)
+BATALHOES = {
+    "infantaria": {"arquivo": "infantry.txt", "sub_unit": "infantry", "equipamento": "infantry_equipment_1"},
+    "artilharia": {"arquivo": "artillery_brigade.txt", "sub_unit": "artillery_brigade", "equipamento": "artillery_equipment_1"},
+    "antitanque": {"arquivo": "anti_tank_brigade.txt", "sub_unit": "anti_tank_brigade", "equipamento": "anti_tank_equipment_1"},
+    # O tanque leve não tem um equipamento pronto: cada país monta o seu no designer.
+    # Usamos o chassi de 1934 com os módulos padrão do jogo e uma metralhadora pesada,
+    # a arma mais comum nos tanques leves do início do jogo.
+    "tanque_leve": {
+        "arquivo": "light_armor.txt", "sub_unit": "light_armor", "equipamento": "light_tank_chassis_1",
+        "modulos": ["tank_light_one_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
+                    "tank_gasoline_engine", "tank_heavy_machine_gun"],
+    },
+}
 
-df = pd.DataFrame(dados_extraidos)
+# Stats de equipamento que o projeto usa (nome no jogo -> nome no projeto)
+STATS = {
+    "soft_attack": "soft_attack",
+    "hard_attack": "hard_attack",
+    "defense": "defense",
+    "breakthrough": "breakthrough",
+    "armor_value": "armor",
+    "ap_attack": "piercing",
+    "hardness": "hardness",
+}
 
-#Unidades sem blindagem (armor_value) ficam com valor nulo (NaN).
-df = df.fillna(0)
+# Terrenos do site (nome no jogo -> nome no projeto)
+TERRENOS = {"plains": "planicie", "forest": "floresta", "hills": "colina", "mountain": "montanha", "marsh": "pantano"}
 
-df.to_csv('status_base_hoi4.csv', index=False)
 
-print("✅ CSV 'status_base_hoi4.csv' gerado com sucesso!")
-print("\n--- Visualização das 5 primeiras linhas ---")
-print(df.head())
+# ---------------------------------------------------------------------------
+# Leitor do formato de script da Paradox:  chave = valor   ou   chave = { ... }
+# ---------------------------------------------------------------------------
+TOKEN = re.compile(r'"[^"]*"|[{}]|[<>]=?|=|[^\s{}=<>"]+')
+
+
+def ler_arquivo(caminho):
+    """Lê um arquivo do jogo e devolve uma lista de pares (chave, valor)."""
+    with open(caminho, "r", encoding="utf-8-sig", errors="ignore") as arquivo:
+        texto = re.sub(r"#[^\n]*", "", arquivo.read())   # remove comentários
+    tokens = TOKEN.findall(texto)
+    itens, _ = _ler_bloco(tokens, 0)
+    return itens
+
+
+def _ler_bloco(tokens, i):
+    itens = []
+    while i < len(tokens):
+        token = tokens[i]
+        if token == "}":
+            return itens, i + 1
+        if i + 1 < len(tokens) and tokens[i + 1] in ("=", "<", ">", "<=", ">="):
+            chave, i = token.strip('"'), i + 2
+            if tokens[i] == "{":
+                valor, i = _ler_bloco(tokens, i + 1)
+            else:
+                valor, i = _converter(tokens[i]), i + 1
+            itens.append((chave, valor))
+        elif token == "{":
+            valor, i = _ler_bloco(tokens, i + 1)
+            itens.append((None, valor))
+        else:
+            itens.append((None, _converter(token)))
+            i += 1
+    return itens, i
+
+
+def _converter(token):
+    token = token.strip('"')
+    try:
+        return float(token) if "." in token else int(token)
+    except ValueError:
+        return token
+
+
+def para_dict(itens):
+    """Converte a lista de pares em dicionário (blocos internos também viram dicionário)."""
+    resultado = {}
+    for chave, valor in itens:
+        if chave is not None:
+            resultado[chave] = para_dict(valor) if isinstance(valor, list) else valor
+    return resultado
+
+
+def ler_blocos(pasta, nome_bloco):
+    """Junta todos os blocos 'nome_bloco' de todos os .txt de uma pasta (ex.: todos os 'equipments')."""
+    encontrados = {}
+    for nome_arquivo in os.listdir(pasta):
+        if nome_arquivo.endswith(".txt"):
+            for chave, valor in ler_arquivo(os.path.join(pasta, nome_arquivo)):
+                if chave == nome_bloco and isinstance(valor, list):
+                    for nome, corpo in valor:
+                        if nome is not None and isinstance(corpo, list):
+                            encontrados[nome] = para_dict(corpo)
+    return encontrados
+
+
+# ---------------------------------------------------------------------------
+# Cálculo dos stats
+# ---------------------------------------------------------------------------
+def stats_do_equipamento(nome, equipamentos):
+    """
+    Resolve a herança: começa pelos valores do arquétipo (ex.: infantry_equipment)
+    e aplica, em ordem, as mudanças de cada versão até a versão pedida.
+    """
+    cadeia = []
+    atual = nome
+    while atual:
+        cadeia.append(equipamentos[atual])
+        atual = equipamentos[atual].get("parent")
+    arquetipo = equipamentos[cadeia[0]["archetype"]] if "archetype" in cadeia[0] else {}
+
+    stats = {chave: float(arquetipo.get(chave, 0)) for chave in STATS}
+    for versao in reversed(cadeia):              # da versão mais antiga para a pedida
+        for chave in STATS:
+            if chave in versao:
+                stats[chave] = float(versao[chave])
+    return stats
+
+
+def aplicar_modulos(stats, nomes_modulos, modulos):
+    """Soma os add_stats de todos os módulos e depois aplica os multiply_stats."""
+    multiplicadores = {chave: 0.0 for chave in STATS}
+    for nome in nomes_modulos:
+        modulo = modulos[nome]
+        for chave, valor in modulo.get("add_stats", {}).items():
+            if chave in stats:
+                stats[chave] += valor
+        for chave, valor in modulo.get("multiply_stats", {}).items():
+            if chave in multiplicadores:
+                multiplicadores[chave] += valor
+    for chave in stats:
+        stats[chave] *= 1 + multiplicadores[chave]
+    return stats
+
+
+def gerar_tabela():
+    equipamentos = ler_blocos(pasta_equipamentos, "equipments")
+    modulos = ler_blocos(pasta_modulos, "equipment_modules")
+
+    linhas = []
+    for nome_projeto, info in BATALHOES.items():
+        sub_unit = para_dict(ler_arquivo(os.path.join(pasta_unidades, info["arquivo"])))["sub_units"][info["sub_unit"]]
+
+        stats = stats_do_equipamento(info["equipamento"], equipamentos)
+        if "modulos" in info:
+            stats = aplicar_modulos(stats, info["modulos"], modulos)
+
+        # Modificadores do próprio batalhão (ex.: tanque leve tem breakthrough = 0.15, ou seja, +15%)
+        for chave in STATS:
+            if isinstance(sub_unit.get(chave), (int, float)):
+                stats[chave] *= 1 + sub_unit[chave]
+
+        linha = {
+            "batalhao": nome_projeto,
+            "sub_unit_jogo": info["sub_unit"],
+            "equipamento_jogo": info["equipamento"],
+            "largura": sub_unit["combat_width"],
+            "org": sub_unit["max_organisation"],   # o jogo escreve "organisation", com S
+        }
+        linha.update({STATS[chave]: round(valor, 2) for chave, valor in stats.items()})
+
+        # Penalidade/bônus de ATAQUE por terreno (ex.: -0.2 = -20%), para uso futuro no simulador
+        for terreno_jogo, terreno_projeto in TERRENOS.items():
+            linha[f"ataque_{terreno_projeto}"] = sub_unit.get(terreno_jogo, {}).get("attack", 0)
+
+        linhas.append(linha)
+    return pd.DataFrame(linhas)
+
+
+if __name__ == "__main__":
+    df = gerar_tabela()
+    caminho_saida = os.path.join(os.path.dirname(os.path.abspath(__file__)), "status_base_hoi4.csv")
+    df.to_csv(caminho_saida, index=False)
+
+    print("✅ CSV 'status_base_hoi4.csv' gerado com sucesso!\n")
+    pd.set_option("display.width", 200)
+    print(df.drop(columns=["sub_unit_jogo", "equipamento_jogo"]).to_string(index=False))

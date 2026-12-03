@@ -1,39 +1,67 @@
-import pandas as pd
 import random
+from pathlib import Path
+
+import pandas as pd
 
 from dataset.Combate import simular_batalha
+from backend.batalhoes import BATALHOES, TERRENOS, LARGURA_MAXIMA, MAX_BATALHOES, stats_divisao, terreno_efetivo
+
+# Semente fixa: rodar de novo gera exatamente o mesmo dataset
+random.seed(42)
 
 dados_batalhas = []
 quantidade_batalhas = 15000
 
+
+def sortear_divisao():
+    """
+    Sorteia uma divisão entre todas as que o site permite montar:
+    pelo menos 1 batalhão, no máximo 25 batalhões e largura de combate até 40.
+    """
+    while True:
+        divisao = {}
+        for tipo, batalhao in BATALHOES.items():
+            maximo = min(MAX_BATALHOES, LARGURA_MAXIMA // int(batalhao["largura"]))
+            divisao[tipo] = random.randint(0, maximo)
+        total = sum(divisao.values())
+        largura = sum(BATALHOES[tipo]["largura"] * qtd for tipo, qtd in divisao.items())
+        if 0 < total <= MAX_BATALHOES and largura <= LARGURA_MAXIMA:
+            return divisao
+
+
 print(f"Gerando {quantidade_batalhas} batalhas simuladas...")
 
 for i in range(quantidade_batalhas):
-    # Atributos da Divisão Atacante
-    atk_soft_attack = random.randint(50, 800)
-    atk_hard_attack = random.randint(10, 400)
-    atk_breakthrough = random.randint(30, 500)
-    atk_org = random.randint(30, 80)
-    atk_armor = random.randint(0, 120)
-    atk_hardness = round(random.uniform(0.0, 1.0), 2)
+    # Atributos da Divisão Atacante (calculados a partir dos batalhões sorteados)
+    divisao_atacante = sortear_divisao()
+    atk = stats_divisao(divisao_atacante)
+    atk_soft_attack = round(atk["soft_attack"], 2)
+    atk_hard_attack = round(atk["hard_attack"], 2)
+    atk_breakthrough = round(atk["breakthrough"], 2)
+    atk_org = round(atk["org"], 2)
+    atk_armor = round(atk["armor"], 2)
+    atk_hardness = round(atk["hardness"], 2)
     atk_supply = round(random.uniform(0.3, 1.0), 2)
 
-    # Atributos da Divisão Defensora
-    def_defense = random.randint(100, 1000)
-    def_soft_attack = random.randint(40, 600)
-    def_hard_attack = random.randint(10, 300)
-    def_org = random.randint(30, 80)
-    def_piercing = random.randint(0, 120)
+    # Atributos da Divisão Defensora (também calculados a partir de batalhões sorteados)
+    divisao_defensora = sortear_divisao()
+    dfs = stats_divisao(divisao_defensora)
+    def_defense = round(dfs["defense"], 2)
+    def_soft_attack = round(dfs["soft_attack"], 2)
+    def_hard_attack = round(dfs["hard_attack"], 2)
+    def_org = round(dfs["org"], 2)
+    def_piercing = round(dfs["piercing"], 2)
     def_entrenchment = random.randint(0, 25)
     def_supply = round(random.uniform(0.3, 1.0), 2)
 
     # Atributos do Campo de Batalha
-    terrain_mod = round(random.choice([1.0, 0.9, 0.8, 0.6, 0.4]), 2)  # Planície, Floresta, Colina, Montanha, Marsh
+    terreno = random.choice(list(TERRENOS))  # Planície, Floresta, Colina, Montanha, Pântano
+    terrain_mod = round(terreno_efetivo(divisao_atacante, terreno), 3)  # considera a penalidade de cada batalhão
     fort_level = random.choice([0, 0, 0, 1, 2, 3, 5, 10])  # Maioria das batalhas sem forte
     cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo presente
 
     #-------------------- Matemática do Combate -------------------------#
-   
+
     resultado = simular_batalha(
         atk_soft_attack=atk_soft_attack, atk_hard_attack=atk_hard_attack,
         atk_breakthrough=atk_breakthrough, atk_org=atk_org, atk_armor=atk_armor,
@@ -68,6 +96,8 @@ for i in range(quantidade_batalhas):
     })
 
 df_batalhas = pd.DataFrame(dados_batalhas)
-df_batalhas.to_csv('dataset_treinamento_ia.csv', index=False)
+caminho_saida = Path(__file__).resolve().parent / 'dataset_treinamento_ia.csv'
+df_batalhas.to_csv(caminho_saida, index=False)
 
-print("✅ Dataset 'dataset_treinamento_ia.csv' gerado com sucesso!")
+print(f"✅ Dataset '{caminho_saida.name}' gerado com sucesso em dataset/!")
+print(f"   Vitórias do atacante: {df_batalhas['victory'].mean():.1%}")

@@ -38,12 +38,13 @@ def prever(cenario):
 
 # Teste rápido: roda só quando este arquivo é executado diretamente
 if __name__ == "__main__":
-    # Primeira batalha do conjunto de teste (no notebook: 95.30% de chance de vitória)
+    # Primeira batalha do conjunto de teste (dataset v2). No XGBClassifier.ipynb, é a linha 0
+    # da tabela da célula 8: o resultado aqui deve ser igual ao que aparece lá.
     exemplo = {
-        "atk_soft_attack": 149, "atk_hard_attack": 44, "atk_breakthrough": 386,
-        "atk_org": 46, "atk_armor": 112, "atk_hardness": 0.79, "atk_supply": 0.77,
-        "def_defense": 282, "def_soft_attack": 417, "def_hard_attack": 180,
-        "def_org": 47, "def_piercing": 104, "def_entrenchment": 5, "def_supply": 0.46,
-        "terrain_mod": 0.9, "fort_level": 2, "cas_support": 0,
+        "atk_soft_attack": 176, "atk_hard_attack": 57, "atk_breakthrough": 75.35,
+        "atk_org": 23.85, "atk_armor": 6.69, "atk_hardness": 0.08, "atk_supply": 0.56,
+        "def_defense": 110, "def_soft_attack": 86, "def_hard_attack": 191,
+        "def_org": 13.75, "def_piercing": 45.6, "def_entrenchment": 12, "def_supply": 0.93,
+        "terrain_mod": 0.75, "fort_level": 0, "cas_support": 0,
     }
     print(f"Chance de vitória: {prever(exemplo) * 100:.2f}%")
