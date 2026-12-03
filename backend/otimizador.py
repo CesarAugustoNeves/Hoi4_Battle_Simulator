@@ -57,7 +57,7 @@ INIMIGOS_PADRAO = {
 }
 
 
-def _stats_defensores(inimigo):
+def _stats_defensores(inimigo, def_supply=None):
     """Retorna a lista de dicionários de stats de defensor para um perfil (ou todos no modo 'misto')."""
     if inimigo == "misto":
         chaves = list(INIMIGOS_PADRAO)
@@ -70,6 +70,7 @@ def _stats_defensores(inimigo):
     for chave in chaves:
         perfil = INIMIGOS_PADRAO[chave]
         s = stats_divisao(perfil["composicao"])
+        supply_usado = perfil["supply"] if def_supply is None else round(float(def_supply), 2)
         defensores.append({
             "def_defense": round(s["defense"], 2),
             "def_soft_attack": round(s["soft_attack"], 2),
@@ -77,7 +78,7 @@ def _stats_defensores(inimigo):
             "def_org": round(s["org"], 2),
             "def_piercing": round(s["piercing"], 2),
             "def_entrenchment": perfil["entrenchment"],
-            "def_supply": perfil["supply"],
+            "def_supply": supply_usado,
         })
     return defensores
 
@@ -239,7 +240,7 @@ def _formatar_composicao_lista(composicao):
     return itens
 
 
-def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio="nenhum"):
+def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio="nenhum", atk_supply=1.0, def_supply=1.0):
     """Gera explicações estratégicas curtas baseadas nos números reais da divisão recomendada."""
     comp = item["composicao"]
     st = item["stats"]
@@ -295,13 +296,20 @@ def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, 
         else:
             explicacoes.append("Atenção: o inimigo possui CAS ativo (+25% defesa / -35% breakthrough sem Antiaérea).")
 
+    if atk_supply < 0.99 or def_supply < 0.99:
+        atk_pct = int(round(atk_supply * 100))
+        def_pct = int(round(def_supply * 100))
+        explicacoes.append(
+            f"Suprimento em combate: Aliado {atk_pct}% vs Inimigo {def_pct}% (impacta diretamente o poder de fogo efetivo)."
+        )
+
     explicacoes.append(
         f"Largura {st['largura']} (org {st['org']:.1f}) com modificador efetivo de terreno {item['terrain_mod']:.2f} e custo de {st['custo_ic']:.0f} IC."
     )
     return explicacoes
 
 
-def _serializar_opcao(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio="nenhum"):
+def _serializar_opcao(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio="nenhum", atk_supply=1.0, def_supply=1.0):
     st = item["stats"]
     return {
         "composicao": _formatar_composicao_lista(item["composicao"]),
@@ -323,7 +331,10 @@ def _serializar_opcao(item, terreno, fort_level, cas_support, def_cas_support, d
             "hardness": round(st["hardness"] * 100, 1),
             "custo_ic": round(st["custo_ic"], 0),
         },
-        "explicacoes": _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio=rio),
+        "explicacoes": _gerar_explicacoes(
+            item, terreno, fort_level, cas_support, def_cas_support, defensores,
+            rio=rio, atk_supply=atk_supply, def_supply=def_supply,
+        ),
     }
 
 
@@ -334,7 +345,8 @@ def otimizar_divisao(
     cas_support=0,
     def_cas_support=0,
     inimigo="infantaria_artilharia",
-    atk_supply=0.9,
+    atk_supply=1.0,
+    def_supply=1.0,
     rio="nenhum",
 ):
     """
@@ -350,16 +362,16 @@ def otimizar_divisao(
         raise ValueError("fort_level deve estar entre 0 e 10.")
     if not (6 <= largura_combate <= LARGURA_MAXIMA):
         raise ValueError(f"largura_combate deve estar entre 6 e {LARGURA_MAXIMA}.")
+    if not (0.3 <= atk_supply <= 1.0) or not (0.3 <= def_supply <= 1.0):
+        raise ValueError("atk_supply e def_supply devem estar entre 0.30 (30%) e 1.00 (100%).")
 
-    defensores = _stats_defensores(inimigo)
-
-    # Ajusta suprimento efetivo conforme atrito real do terreno (ex.: deserto 15%, selva 20%, montanha 30%, pântano 35%)
-    atrito = TERRENOS_INFO[terreno]["atrito"]
-    atk_supply_efetivo = round(max(0.65, atk_supply - atrito * 0.25), 2)
+    atk_supply_val = round(float(atk_supply), 2)
+    def_supply_val = round(float(def_supply), 2)
+    defensores = _stats_defensores(inimigo, def_supply=def_supply_val)
 
     # Fase 1: avalia todas as bases de combate sem companhias de suporte
     bases = _gerar_bases_combate(largura_combate, terreno, rio=rio)
-    avaliadas_base = _avaliar_candidatas(bases, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo, rio=rio)
+    avaliadas_base = _avaliar_candidatas(bases, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_val, rio=rio)
 
     # Seleciona as top bases por vitória pura + top bases por custo-benefício (vitória / IC)
     top_vitoria = sorted(avaliadas_base, key=lambda x: (-x["chance_vitoria"], x["stats"]["custo_ic"]))[:25]
@@ -384,7 +396,7 @@ def otimizar_divisao(
                     comp[sup_nome] = 1
             candidatas_finais.append(comp)
 
-    avaliadas_finais = _avaliar_candidatas(candidatas_finais, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo, rio=rio)
+    avaliadas_finais = _avaliar_candidatas(candidatas_finais, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_val, rio=rio)
 
     # Recomendada: melhor chance de vitória; se houver empate técnico (diferença <= 0.5 p.p.), escolhe menor IC
     melhor_prob = max(x["chance_vitoria"] for x in avaliadas_finais)
@@ -407,12 +419,20 @@ def otimizar_divisao(
             "largura_combate": largura_combate,
             "cas_support": cas_support,
             "def_cas_support": def_cas_support,
+            "atk_supply": atk_supply_val,
+            "def_supply": def_supply_val,
             "inimigo": inimigo,
             "inimigo_nome": nome_inimigo,
             "candidatas_avaliadas": len(bases) + len(candidatas_finais),
         },
-        "recomendada": _serializar_opcao(recomendada, terreno, fort_level, cas_support, def_cas_support, defensores, rio=rio),
-        "custo_beneficio": _serializar_opcao(custo_beneficio, terreno, fort_level, cas_support, def_cas_support, defensores, rio=rio),
+        "recomendada": _serializar_opcao(
+            recomendada, terreno, fort_level, cas_support, def_cas_support, defensores,
+            rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
+        ),
+        "custo_beneficio": _serializar_opcao(
+            custo_beneficio, terreno, fort_level, cas_support, def_cas_support, defensores,
+            rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
+        ),
     }
 
 

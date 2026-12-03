@@ -174,6 +174,15 @@ class TestOtimizadorEAPI(unittest.TestCase):
         self.assertEqual(comp_planicie.get("alpinistas", 0), 0)
         self.assertEqual(comp_planicie.get("fuzileiros", 0), 0)
 
+    def test_suprimento_atacante_e_defensor(self):
+        # Inimigo cercado (def_supply=0.30) deve dar chance muito maior ao atacante do que suprimento cheio
+        res_normal = otimizar_divisao(terreno="pantano", rio="grande", largura_combate=30, atk_supply=1.0, def_supply=1.0)
+        res_inimigo_cercado = otimizar_divisao(terreno="pantano", rio="grande", largura_combate=30, atk_supply=1.0, def_supply=0.3)
+        res_aliado_sem_sup = otimizar_divisao(terreno="pantano", rio="grande", largura_combate=30, atk_supply=0.3, def_supply=1.0)
+
+        self.assertGreater(res_inimigo_cercado["recomendada"]["chance_vitoria"], res_normal["recomendada"]["chance_vitoria"])
+        self.assertLess(res_aliado_sem_sup["recomendada"]["chance_vitoria"], res_normal["recomendada"]["chance_vitoria"])
+
     def test_api_endpoints(self):
         client = TestClient(app)
 

@@ -147,6 +147,39 @@ function selecionarTerreno(element, nomeTerreno) {
     document.getElementById('terreno').value = nomeTerreno;
 }
 
+// Controles de Suprimento (Atacante e Defensor)
+function atualizarSuprimento(lado, valorStr) {
+    const pct = parseInt(valorStr, 10);
+    const label = document.getElementById(`${lado}-supply-label`);
+    const card = document.getElementById(`${lado}_supply`).closest('.supply-card');
+
+    let statusTexto = 'Total';
+    let classe = 'supply-high';
+    if (pct <= 35) {
+        statusTexto = 'Crítico / Cercado';
+        classe = 'supply-crit';
+    } else if (pct <= 60) {
+        statusTexto = 'Baixo';
+        classe = 'supply-low';
+    } else if (pct < 95) {
+        statusTexto = 'Parcial';
+        classe = 'supply-med';
+    }
+
+    label.textContent = `${pct}% • ${statusTexto}`;
+    label.className = `supply-badge ${classe}`;
+
+    card.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.textContent, 10) === pct);
+    });
+}
+
+function definirSuprimento(lado, pct) {
+    const slider = document.getElementById(`${lado}_supply`);
+    slider.value = pct;
+    atualizarSuprimento(lado, pct);
+}
+
 // Alterna entre a opção "Mais Eficaz" e "Melhor Custo-Benefício (IC)"
 function trocarModoResultado(modo) {
     if (!ultimaResposta || !ultimaResposta[modo]) return;
@@ -270,6 +303,8 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         combat_width: parseInt(document.getElementById('combat_width').value, 10),
         cas_support: document.getElementById('cas_support').checked ? 1 : 0,
         def_cas_support: document.getElementById('def_cas_support').checked ? 1 : 0,
+        atk_supply: parseInt(document.getElementById('atk_supply').value, 10) / 100,
+        def_supply: parseInt(document.getElementById('def_supply').value, 10) / 100,
     };
 
     const btn = document.getElementById('btn-otimizar');

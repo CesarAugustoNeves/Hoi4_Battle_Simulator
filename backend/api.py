@@ -52,6 +52,8 @@ class OtimizacaoRequest(BaseModel):
     combat_width: int = Field(default=30, ge=6, le=LARGURA_MAXIMA)
     cas_support: int = Field(default=0, ge=0, le=1)
     def_cas_support: int = Field(default=0, ge=0, le=1)
+    atk_supply: float = Field(default=1.0, ge=0.3, le=1.0)
+    def_supply: float = Field(default=1.0, ge=0.3, le=1.0)
     inimigo: Literal[
         "infantaria_entrincheirada",
         "infantaria_artilharia",
@@ -123,6 +125,8 @@ def api_otimizar(req: OtimizacaoRequest):
             largura_combate=req.combat_width,
             cas_support=req.cas_support,
             def_cas_support=req.def_cas_support,
+            atk_supply=req.atk_supply,
+            def_supply=req.def_supply,
             inimigo=req.inimigo,
         )
     except ValueError as err:
