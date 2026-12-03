@@ -98,9 +98,10 @@ for i in range(quantidade_batalhas):
     def_supply = round(random.uniform(0.3, 1.0), 2)
 
     # Atributos do Campo de Batalha
-    terreno = random.choice(list(TERRENOS))  # Planície, Floresta, Colina, Montanha, Pântano
+    terreno = random.choice(list(TERRENOS))  # Todos os 8 terrenos oficiais do HOI4
+    rio = random.choice(["nenhum", "nenhum", "nenhum", "pequeno", "grande"])  # Sem rio, Rio Pequeno (-30%) ou Rio Grande (-60%)
     fort_level = random.choice([0, 0, 0, 1, 2, 3, 5, 10])  # Maioria das batalhas sem forte
-    terrain_mod = round(terreno_efetivo(divisao_atacante, terreno, fort_level=fort_level), 3)  # considera terreno e forte por batalhão
+    terrain_mod = round(terreno_efetivo(divisao_atacante, terreno, fort_level=fort_level, rio=rio), 3)
     cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do atacante presente
     def_cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do defensor presente
 

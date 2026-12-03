@@ -70,6 +70,16 @@
                     </div>
 
                     <div class="form-group">
+                        <label for="rio">Travessia de Rio</label>
+                        <span class="field-help">Penalidade de ataque ao cruzar rios (Fuzileiros somam +30% na travessia)</span>
+                        <select id="rio" name="rio">
+                            <option value="nenhum" selected>Sem Travessia de Rio (0%)</option>
+                            <option value="pequeno">Rio Pequeno (-30% Ataque Base)</option>
+                            <option value="grande">Rio Grande (-60% Ataque Base)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
                         <label for="inimigo">Inimigo Alvo (Defensor)</label>
                         <span class="field-help">Perfil defensivo contra o qual a divisão será otimizada</span>
                         <select id="inimigo" name="inimigo">

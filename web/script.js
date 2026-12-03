@@ -264,6 +264,7 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
 
     const payload = {
         terreno: document.getElementById('terreno').value,
+        rio: document.getElementById('rio').value,
         inimigo: document.getElementById('inimigo').value,
         fort_level: parseInt(document.getElementById('fort_level').value, 10),
         combat_width: parseInt(document.getElementById('combat_width').value, 10),

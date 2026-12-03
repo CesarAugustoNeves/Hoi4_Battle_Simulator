@@ -49,11 +49,18 @@ TERRENOS_INFO = {
     "montanha": {"nome": "Montanha", "penalidade_ataque": -0.50, "largura_terreno": 50, "atrito": 0.30},
 }
 
+# Travessia de rios oficial do HOI4 (common/defines/00_defines.lua)
+RIOS_INFO = {
+    "nenhum":  {"nome": "Sem Rio",     "penalidade_ataque": 0.00},
+    "pequeno": {"nome": "Rio Pequeno", "penalidade_ataque": -0.30},
+    "grande":  {"nome": "Rio Grande",  "penalidade_ataque": -0.60},
+}
+
 # Textos para o site (o que não vem do jogo)
 TEXTOS = {
     "infantaria": ("Infantaria", "Barata e resistente. É a principal fonte de organização da divisão."),
     "alpinistas": ("Alpinistas", "Força especial com alta organização e bônus de ataque em colinas (+20%) e montanhas (+35%)."),
-    "fuzileiros": ("Fuzileiros", "Força especial com alta organização e bônus de ataque em pântanos (+30%)."),
+    "fuzileiros": ("Fuzileiros", "Força especial com alta organização e bônus de ataque em pântanos (+30%) e travessia de rios (+30%)."),
     "artilharia": ("Artilharia", "Muito dano contra infantaria e +10% contra fortes, mas não tem organização própria."),
     "antitanque": ("Antitanque", "Especializado em furar blindagem e +10% contra fortes. Pouca utilidade contra infantaria."),
     "tanque_leve": ("Tanque Leve", "Blindado ágil e mais barato para romper linhas, mas com pouca organização."),
@@ -82,6 +89,7 @@ def carregar_batalhoes():
         # penalidade/bônus de ataque deste batalhão em cada terreno (ex.: -0.2 = -20%), vinda do jogo
         batalhoes[chave]["ataque_terreno"] = {t: float(linha[f"ataque_{t}"]) for t in TERRENOS}
         batalhoes[chave]["ataque_forte"] = float(linha["ataque_forte"])
+        batalhoes[chave]["ataque_rio"] = float(linha["ataque_rio"])
     return batalhoes
 
 
@@ -140,24 +148,27 @@ def stats_divisao(composicao):
     }
 
 
-def terreno_efetivo(composicao, terreno, fort_level=0):
+def terreno_efetivo(composicao, terreno, fort_level=0, rio="nenhum"):
     """
-    Modificador de terreno (e de ataque a fortes, quando fort_level > 0) de uma divisão,
-    seguindo a regra aditiva oficial do Hearts of Iron IV (Wiki / common/terrain/00_terrain.txt):
+    Modificador efetivo de terreno, travessia de rio e ataque a fortes de uma divisão,
+    seguindo as regras oficiais do Hearts of Iron IV (00_terrain.txt + 00_defines.lua):
 
-      mod_terreno = max(0.10, 1.0 + penalidade_base_terreno + media(bonus_terreno_batalhoes_combate))
+      mod_terreno = max(0.10, 1.0 + penalidade_base_terreno + media(bonus_terreno_combate))
+      mod_rio     = max(0.10, 1.0 + penalidade_rio + media(bonus_rio_combate))   [se rio != "nenhum"]
 
     Exemplos reais:
       - 100% Fuzileiros no Pântano (-40% base + 30% fuzileiros) = 0.90 (-10%)
-      - 100% Alpinistas na Montanha (-50% base + 35% alpinistas) = 0.85 (-15%)
-      - 100% Tanque Pesado na Selva (-30% base - 60% tanque pesado) = 0.10 (-90%)
-
-    Quando fort_level > 0, aplicamos também a média de ataque a fortes dos batalhões de combate
-    mais o bônus global (+10%) da Companhia de Engenharia, se presente.
+      - 100% Fuzileiros em Rio Pequeno (-30% + 30%) = 1.00 (anula o rio!)
+      - 100% Fuzileiros em Rio Grande (-60% + 30%) = 0.70 (-30%)
+      - 100% Tanque Pesado em Rio Grande (-60% - 40%) = 0.10 (-90%)
     """
+    if rio not in RIOS_INFO:
+        raise ValueError(f"Tipo de rio inválido: '{rio}'. Use um de {list(RIOS_INFO)}.")
+
     total_combate = 0
     soma_terreno = 0.0
     soma_forte = 0.0
+    soma_rio = 0.0
 
     for tipo, qtd in composicao.items():
         if qtd <= 0:
@@ -168,10 +179,16 @@ def terreno_efetivo(composicao, terreno, fort_level=0):
         total_combate += qtd
         soma_terreno += qtd * b["ataque_terreno"][terreno]
         soma_forte += qtd * b["ataque_forte"]
+        soma_rio += qtd * b["ataque_rio"]
 
     media_terreno = (soma_terreno / total_combate) if total_combate > 0 else 0.0
     penalidade_base = TERRENOS_INFO[terreno]["penalidade_ataque"]
     mod = max(0.10, 1.0 + penalidade_base + media_terreno)
+
+    if rio != "nenhum":
+        media_rio = (soma_rio / total_combate) if total_combate > 0 else 0.0
+        penalidade_rio = RIOS_INFO[rio]["penalidade_ataque"]
+        mod *= max(0.10, 1.0 + penalidade_rio + media_rio)
 
     if fort_level > 0:
         bonus_forte = (soma_forte / total_combate) if total_combate > 0 else 0.0

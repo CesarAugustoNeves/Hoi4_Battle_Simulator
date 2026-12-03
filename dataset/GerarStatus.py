@@ -233,10 +233,11 @@ def gerar_tabela():
         }
         linha.update({STATS[chave]: round(valor, 2) for chave, valor in stats.items()})
 
-        # Penalidade/bônus de ATAQUE por terreno e contra fortes (ex.: -0.2 = -20%, +0.35 = +35%)
+        # Penalidade/bônus de ATAQUE por terreno, contra fortes e travessia de rio
         for terreno_jogo, terreno_projeto in TERRENOS.items():
             linha[f"ataque_{terreno_projeto}"] = sub_unit.get(terreno_jogo, {}).get("attack", 0)
         linha["ataque_forte"] = sub_unit.get("fort", {}).get("attack", 0)
+        linha["ataque_rio"] = sub_unit.get("river", {}).get("attack", 0)
 
         linhas.append(linha)
     return pd.DataFrame(linhas)

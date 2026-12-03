@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from backend.batalhoes import BATALHOES, LARGURA_MAXIMA, MAX_BATALHOES, MAX_SUPORTE, TERRENOS, TERRENOS_INFO
+from backend.batalhoes import BATALHOES, LARGURA_MAXIMA, MAX_BATALHOES, MAX_SUPORTE, RIOS_INFO, TERRENOS, TERRENOS_INFO
 from backend.otimizador import INIMIGOS_PADRAO, otimizar_divisao
 from backend.prever import prever
 
@@ -47,6 +47,7 @@ class OtimizacaoRequest(BaseModel):
         "pantano",
         "montanha",
     ] = "planicie"
+    rio: Literal["nenhum", "pequeno", "grande"] = "nenhum"
     fort_level: int = Field(default=0, ge=0, le=10)
     combat_width: int = Field(default=30, ge=6, le=LARGURA_MAXIMA)
     cas_support: int = Field(default=0, ge=0, le=1)
@@ -106,6 +107,7 @@ def opcoes():
         },
         "terrenos": TERRENOS,
         "terrenos_info": TERRENOS_INFO,
+        "rios": RIOS_INFO,
         "inimigos": inimigos,
         "batalhoes": BATALHOES,
     }
@@ -116,6 +118,7 @@ def api_otimizar(req: OtimizacaoRequest):
     try:
         return otimizar_divisao(
             terreno=req.terreno,
+            rio=req.rio,
             fort_level=req.fort_level,
             largura_combate=req.combat_width,
             cas_support=req.cas_support,

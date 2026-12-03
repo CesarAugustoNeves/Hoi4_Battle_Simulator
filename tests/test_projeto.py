@@ -61,6 +61,12 @@ class TestBatalhoes(unittest.TestCase):
         self.assertAlmostEqual(terreno_efetivo({"infantaria": 10}, "urbano"), 0.70, places=3)
         self.assertAlmostEqual(terreno_efetivo({"tanque_pesado": 10}, "selva"), 0.10, places=3)
 
+        # Travessia de rio: Fuzileiros anulam Rio Pequeno (-30% + 30% = 1.00) e reduzem Rio Grande (-60% + 30% = 0.70)
+        self.assertAlmostEqual(terreno_efetivo({"infantaria": 10}, "planicie", rio="pequeno"), 0.70, places=3)
+        self.assertAlmostEqual(terreno_efetivo({"fuzileiros": 10}, "planicie", rio="pequeno"), 1.00, places=3)
+        self.assertAlmostEqual(terreno_efetivo({"fuzileiros": 10}, "planicie", rio="grande"), 0.70, places=3)
+        self.assertAlmostEqual(terreno_efetivo({"tanque_pesado": 10}, "planicie", rio="grande"), 0.10, places=3)
+
         # Engenharia deve aumentar modificador quando fort_level > 0
         mod_sem_eng = terreno_efetivo({"infantaria": 10}, "planicie", fort_level=3)
         mod_com_eng = terreno_efetivo({"infantaria": 10, "engenharia": 1}, "planicie", fort_level=3)

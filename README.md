@@ -47,6 +47,7 @@ Hoi4_Battle_Simulator/
   `Companhia de Engenharia` (+10% ataque a fortes para a divisão), `Companhia de Artilharia` e `Companhia Antiaérea` (reduz até 75% do impacto do CAS inimigo).
 * **Todos os 8 Terrenos Terrestres Oficiais (`common/terrain/00_terrain.txt`):**
   `Planície` (0%), `Deserto` (0%, atrito 15%), `Floresta` (-15%), `Colina` (-25%), `Urbano` (-30%), `Selva` (-30%, atrito 20%), `Pântano` (-40%, atrito 35%) e `Montanha` (-50%, atrito 30%), com cálculo aditivo oficial de bônus/penalidades por batalhão.
+* **Features de Terreno:** `Fortificações` (nível 0 a 10), `Rio Pequeno` (-30% base) e `Rio Grande` (-60% base, direto de `00_defines.lua`, com +30% dos Fuzileiros e penalidades extras para artilharia/blindados).
 
 ---
 

@@ -14,6 +14,7 @@ from backend.batalhoes import (
     COMPANHIAS_SUPORTE,
     LARGURA_MAXIMA,
     MAX_BATALHOES,
+    RIOS_INFO,
     TERRENOS,
     TERRENOS_INFO,
     stats_divisao,
@@ -81,10 +82,10 @@ def _stats_defensores(inimigo):
     return defensores
 
 
-def _montar_cenario(composicao, defensor, terreno, fort_level, cas_support, def_cas_support=0, atk_supply=0.9):
+def _montar_cenario(composicao, defensor, terreno, fort_level, cas_support, def_cas_support=0, atk_supply=0.9, rio="nenhum"):
     """Converte uma composição de divisão + contexto de batalha nas 19 features do modelo."""
     atk = stats_divisao(composicao)
-    t_mod = terreno_efetivo(composicao, terreno, fort_level=fort_level)
+    t_mod = terreno_efetivo(composicao, terreno, fort_level=fort_level, rio=rio)
     return {
         "atk_soft_attack": round(atk["soft_attack"], 2),
         "atk_hard_attack": round(atk["hard_attack"], 2),
@@ -102,13 +103,14 @@ def _montar_cenario(composicao, defensor, terreno, fort_level, cas_support, def_
     }
 
 
-def _gerar_bases_combate(largura_maxima, terreno):
+def _gerar_bases_combate(largura_maxima, terreno, rio="nenhum"):
     """
     Gera um conjunto abrangente de composições de combate válidas próximas à largura desejada,
     respeitando regras práticas de doutrina do HOI4:
-      - Forças Especiais entram apenas no seu terreno (Alpinistas em colina/montanha,
-        Fuzileiros em pântano), respeitando o limite de Forças Especiais do jogo;
-      - Blindados não são recomendados em Montanha e Pântano (terreno impróprio/atrito alto).
+      - Forças Especiais entram apenas no seu terreno/situação (Alpinistas em colina/montanha,
+        Fuzileiros em pântano ou travessia de rio), respeitando o limite de Forças Especiais;
+      - Blindados não são recomendados em Montanha, Pântano e Selva; Tanque Pesado também não
+        entra em Rio Grande (-60% rio - 40% tanque pesado = -100%).
     """
     largura_minima = max(6, largura_maxima - 3)
     bases_unicas = {}
@@ -123,17 +125,17 @@ def _gerar_bases_combate(largura_maxima, terreno):
             chave = tuple(sorted(limpa.items()))
             bases_unicas[chave] = limpa
 
-    # Base de infantaria permitida para o terreno (respeita Special Forces Cap)
+    # Base de infantaria permitida para o terreno/rio (respeita Special Forces Cap)
     inf_tipos = ["infantaria"]
     if terreno in ("colina", "montanha"):
         inf_tipos.append("alpinistas")
-    if terreno == "pantano":
+    if terreno == "pantano" or rio in ("pequeno", "grande"):
         inf_tipos.append("fuzileiros")
 
     # Apoio de fogo e blindados permitidos para o terreno
     if terreno in ("montanha", "pantano", "selva"):
         apoio_tipos = ["artilharia", "antitanque"]
-    elif terreno in ("floresta", "urbano"):
+    elif terreno in ("floresta", "urbano") or rio == "grande":
         apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio"]
     else:
         # Planície, Deserto e Colina
@@ -195,12 +197,12 @@ def _gerar_bases_combate(largura_maxima, terreno):
     return list(bases_unicas.values())
 
 
-def _avaliar_candidatas(composicoes, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply):
+def _avaliar_candidatas(composicoes, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply, rio="nenhum"):
     """Avalia uma lista de composições em lote contra um ou mais defensores."""
     cenarios = []
     for comp in composicoes:
         for df in defensores:
-            cenarios.append(_montar_cenario(comp, df, terreno, fort_level, cas_support, def_cas_support, atk_supply))
+            cenarios.append(_montar_cenario(comp, df, terreno, fort_level, cas_support, def_cas_support, atk_supply, rio=rio))
 
     probs = prever_lote(cenarios)
     n_def = len(defensores)
@@ -214,7 +216,7 @@ def _avaliar_candidatas(composicoes, defensores, terreno, fort_level, cas_suppor
             "composicao": comp,
             "chance_vitoria": prob_media,
             "stats": st,
-            "terrain_mod": terreno_efetivo(comp, terreno, fort_level=fort_level),
+            "terrain_mod": terreno_efetivo(comp, terreno, fort_level=fort_level, rio=rio),
         })
     return resultados
 
@@ -237,7 +239,7 @@ def _formatar_composicao_lista(composicao):
     return itens
 
 
-def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, defensores):
+def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio="nenhum"):
     """Gera explicações estratégicas curtas baseadas nos números reais da divisão recomendada."""
     comp = item["composicao"]
     st = item["stats"]
@@ -256,6 +258,16 @@ def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, 
         explicacoes.append("Na Selva (-30% base e 20% de atrito), infantaria evita as penalidades severas de blindados (-30% a -60%).")
     elif terreno == "deserto":
         explicacoes.append("No Deserto (0% penalidade de ataque, 15% de atrito), blindados operam sem redução ofensiva de terreno.")
+
+    if rio != "nenhum":
+        nome_rio = RIOS_INFO[rio]["nome"]
+        pen_rio = int(RIOS_INFO[rio]["penalidade_ataque"] * 100)
+        if comp.get("fuzileiros", 0) > 0:
+            explicacoes.append(
+                f"Travessia de {nome_rio} ({pen_rio}% base): Fuzileiros somam +30% no rio, reduzindo drasticamente a penalidade."
+            )
+        else:
+            explicacoes.append(f"Travessia de {nome_rio} aplica {pen_rio}% de penalidade base de ataque (tanques/artilharia sofrem penalidade extra).")
 
     if fort_level > 0:
         quebra_fortes = [BATALHOES[k]["nome"] for k, v in comp.items() if v > 0 and BATALHOES[k]["ataque_forte"] > 0]
@@ -289,7 +301,7 @@ def _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, 
     return explicacoes
 
 
-def _serializar_opcao(item, terreno, fort_level, cas_support, def_cas_support, defensores):
+def _serializar_opcao(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio="nenhum"):
     st = item["stats"]
     return {
         "composicao": _formatar_composicao_lista(item["composicao"]),
@@ -311,7 +323,7 @@ def _serializar_opcao(item, terreno, fort_level, cas_support, def_cas_support, d
             "hardness": round(st["hardness"] * 100, 1),
             "custo_ic": round(st["custo_ic"], 0),
         },
-        "explicacoes": _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, defensores),
+        "explicacoes": _gerar_explicacoes(item, terreno, fort_level, cas_support, def_cas_support, defensores, rio=rio),
     }
 
 
@@ -323,6 +335,7 @@ def otimizar_divisao(
     def_cas_support=0,
     inimigo="infantaria_artilharia",
     atk_supply=0.9,
+    rio="nenhum",
 ):
     """
     Busca a melhor divisão atacante para os parâmetros fornecidos.
@@ -331,6 +344,8 @@ def otimizar_divisao(
     """
     if terreno not in TERRENOS:
         raise ValueError(f"Terreno inválido: '{terreno}'. Use um de {list(TERRENOS)}.")
+    if rio not in RIOS_INFO:
+        raise ValueError(f"Tipo de rio inválido: '{rio}'. Use um de {list(RIOS_INFO)}.")
     if not (0 <= fort_level <= 10):
         raise ValueError("fort_level deve estar entre 0 e 10.")
     if not (6 <= largura_combate <= LARGURA_MAXIMA):
@@ -343,8 +358,8 @@ def otimizar_divisao(
     atk_supply_efetivo = round(max(0.65, atk_supply - atrito * 0.25), 2)
 
     # Fase 1: avalia todas as bases de combate sem companhias de suporte
-    bases = _gerar_bases_combate(largura_combate, terreno)
-    avaliadas_base = _avaliar_candidatas(bases, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo)
+    bases = _gerar_bases_combate(largura_combate, terreno, rio=rio)
+    avaliadas_base = _avaliar_candidatas(bases, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo, rio=rio)
 
     # Seleciona as top bases por vitória pura + top bases por custo-benefício (vitória / IC)
     top_vitoria = sorted(avaliadas_base, key=lambda x: (-x["chance_vitoria"], x["stats"]["custo_ic"]))[:25]
@@ -369,7 +384,7 @@ def otimizar_divisao(
                     comp[sup_nome] = 1
             candidatas_finais.append(comp)
 
-    avaliadas_finais = _avaliar_candidatas(candidatas_finais, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo)
+    avaliadas_finais = _avaliar_candidatas(candidatas_finais, defensores, terreno, fort_level, cas_support, def_cas_support, atk_supply_efetivo, rio=rio)
 
     # Recomendada: melhor chance de vitória; se houver empate técnico (diferença <= 0.5 p.p.), escolhe menor IC
     melhor_prob = max(x["chance_vitoria"] for x in avaliadas_finais)
@@ -387,6 +402,7 @@ def otimizar_divisao(
     return {
         "parametros": {
             "terreno": terreno,
+            "rio": rio,
             "fort_level": fort_level,
             "largura_combate": largura_combate,
             "cas_support": cas_support,
@@ -395,8 +411,8 @@ def otimizar_divisao(
             "inimigo_nome": nome_inimigo,
             "candidatas_avaliadas": len(bases) + len(candidatas_finais),
         },
-        "recomendada": _serializar_opcao(recomendada, terreno, fort_level, cas_support, def_cas_support, defensores),
-        "custo_beneficio": _serializar_opcao(custo_beneficio, terreno, fort_level, cas_support, def_cas_support, defensores),
+        "recomendada": _serializar_opcao(recomendada, terreno, fort_level, cas_support, def_cas_support, defensores, rio=rio),
+        "custo_beneficio": _serializar_opcao(custo_beneficio, terreno, fort_level, cas_support, def_cas_support, defensores, rio=rio),
     }
 
 
