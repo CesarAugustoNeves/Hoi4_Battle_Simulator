@@ -67,16 +67,25 @@ class TestCombateEPrevisao(unittest.TestCase):
     def setUp(self):
         self.cenario = {
             "atk_soft_attack": 176.0, "atk_hard_attack": 57.0, "atk_breakthrough": 75.35,
-            "atk_org": 40.0, "atk_armor": 35.0, "atk_hardness": 0.45, "atk_supply": 0.9,
+            "atk_org": 40.0, "atk_armor": 35.0, "atk_hardness": 0.45, "atk_air_attack": 0.0, "atk_supply": 0.9,
             "def_defense": 180.0, "def_soft_attack": 90.0, "def_hard_attack": 15.0,
             "def_org": 50.0, "def_piercing": 10.0, "def_entrenchment": 12, "def_supply": 0.9,
-            "terrain_mod": 0.9, "fort_level": 0, "cas_support": 1,
+            "terrain_mod": 0.9, "fort_level": 0, "cas_support": 1, "def_cas_support": 0,
         }
 
     def test_simular_batalha_bonus_blindagem(self):
         res = simular_batalha(**self.cenario)
         self.assertIn(res["victory"], (0, 1))
         self.assertEqual(res["multiplicador_dano_tanque"], 1.5)
+
+    def test_cas_inimigo_e_antiaerea(self):
+        sem_cas_inimigo = simular_batalha(**self.cenario)
+        com_cas_sem_aa = simular_batalha(**{**self.cenario, "def_cas_support": 1, "atk_air_attack": 0.0})
+        com_cas_com_aa = simular_batalha(**{**self.cenario, "def_cas_support": 1, "atk_air_attack": 15.2})
+
+        # CAS inimigo aumenta o dano no atacante; Antiaérea reduz esse dano
+        self.assertGreater(com_cas_sem_aa["dano_no_atacante"], sem_cas_inimigo["dano_no_atacante"])
+        self.assertLess(com_cas_com_aa["dano_no_atacante"], com_cas_sem_aa["dano_no_atacante"])
 
     def test_prever_e_prever_lote(self):
         p1 = prever(self.cenario)

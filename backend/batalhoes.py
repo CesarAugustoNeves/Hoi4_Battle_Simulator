@@ -42,7 +42,7 @@ TEXTOS = {
     "antiaerea_suporte": ("Companhia Antiaérea", "Suporte (largura 0) que oferece piercing elevado (25) e defesa contra ataques aéreos."),
 }
 
-STATS = ["largura", "soft_attack", "hard_attack", "defense", "breakthrough", "org", "armor", "piercing", "hardness", "custo_ic"]
+STATS = ["largura", "soft_attack", "hard_attack", "defense", "breakthrough", "org", "armor", "piercing", "hardness", "air_attack", "custo_ic"]
 
 
 def carregar_batalhoes():
@@ -113,6 +113,7 @@ def stats_divisao(composicao):
         "hardness": media("hardness", combate, total_combate),
         "armor": 0.4 * maior("armor") + 0.6 * media("armor"),
         "piercing": 0.4 * maior("piercing") + 0.6 * media("piercing"),
+        "air_attack": soma("air_attack"),
         "custo_ic": soma("custo_ic"),
     }
 

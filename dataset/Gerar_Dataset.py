@@ -83,6 +83,7 @@ for i in range(quantidade_batalhas):
     atk_org = round(atk["org"], 2)
     atk_armor = round(atk["armor"], 2)
     atk_hardness = round(atk["hardness"], 2)
+    atk_air_attack = round(atk["air_attack"], 2)
     atk_supply = round(random.uniform(0.3, 1.0), 2)
 
     # Atributos da Divisão Defensora (também calculados a partir de batalhões sorteados)
@@ -100,7 +101,8 @@ for i in range(quantidade_batalhas):
     terreno = random.choice(list(TERRENOS))  # Planície, Floresta, Colina, Montanha, Pântano
     fort_level = random.choice([0, 0, 0, 1, 2, 3, 5, 10])  # Maioria das batalhas sem forte
     terrain_mod = round(terreno_efetivo(divisao_atacante, terreno, fort_level=fort_level), 3)  # considera terreno e forte por batalhão
-    cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo presente
+    cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do atacante presente
+    def_cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do defensor presente
 
     #-------------------- Matemática do Combate -------------------------#
 
@@ -111,6 +113,7 @@ for i in range(quantidade_batalhas):
         def_defense=def_defense, def_soft_attack=def_soft_attack, def_hard_attack=def_hard_attack,
         def_org=def_org, def_piercing=def_piercing, def_entrenchment=def_entrenchment, def_supply=def_supply,
         terrain_mod=terrain_mod, fort_level=fort_level, cas_support=cas_support,
+        def_cas_support=def_cas_support, atk_air_attack=atk_air_attack,
     )
 
     # 1 se Atacante venceu, 0 se Defensor venceu
@@ -123,6 +126,7 @@ for i in range(quantidade_batalhas):
         'atk_org': atk_org,
         'atk_armor': atk_armor,
         'atk_hardness': atk_hardness,
+        'atk_air_attack': atk_air_attack,
         'atk_supply': atk_supply,
         'def_defense': def_defense,
         'def_soft_attack': def_soft_attack,
@@ -134,6 +138,7 @@ for i in range(quantidade_batalhas):
         'terrain_mod': terrain_mod,
         'fort_level': fort_level,
         'cas_support': cas_support,
+        'def_cas_support': def_cas_support,
         'victory': victory
     })
 

@@ -133,6 +133,7 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         fort_level: parseInt(document.getElementById('fort_level').value, 10),
         combat_width: parseInt(document.getElementById('combat_width').value, 10),
         cas_support: document.getElementById('cas_support').checked ? 1 : 0,
+        def_cas_support: document.getElementById('def_cas_support').checked ? 1 : 0,
     };
 
     const btn = document.getElementById('btn-otimizar');

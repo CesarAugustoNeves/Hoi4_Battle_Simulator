@@ -41,6 +41,7 @@ class OtimizacaoRequest(BaseModel):
     fort_level: int = Field(default=0, ge=0, le=10)
     combat_width: int = Field(default=30, ge=6, le=LARGURA_MAXIMA)
     cas_support: int = Field(default=0, ge=0, le=1)
+    def_cas_support: int = Field(default=0, ge=0, le=1)
     inimigo: Literal[
         "infantaria_entrincheirada",
         "infantaria_artilharia",
@@ -57,6 +58,7 @@ class CenarioRequest(BaseModel):
     atk_org: float
     atk_armor: float
     atk_hardness: float
+    atk_air_attack: float = 0.0
     atk_supply: float = Field(ge=0.0, le=1.0)
     def_defense: float
     def_soft_attack: float
@@ -68,6 +70,7 @@ class CenarioRequest(BaseModel):
     terrain_mod: float
     fort_level: int = Field(ge=0, le=10)
     cas_support: int = Field(ge=0, le=1)
+    def_cas_support: int = Field(default=0, ge=0, le=1)
 
 
 @app.get("/api/saude")
@@ -106,6 +109,7 @@ def api_otimizar(req: OtimizacaoRequest):
             fort_level=req.fort_level,
             largura_combate=req.combat_width,
             cas_support=req.cas_support,
+            def_cas_support=req.def_cas_support,
             inimigo=req.inimigo,
         )
     except ValueError as err:

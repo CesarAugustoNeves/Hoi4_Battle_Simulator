@@ -71,6 +71,7 @@ STATS = {
     "armor_value": "armor",
     "ap_attack": "piercing",
     "hardness": "hardness",
+    "air_attack": "air_attack",
     "build_cost_ic": "custo_ic",
 }
 
