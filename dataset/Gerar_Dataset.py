@@ -17,12 +17,30 @@ def sortear_divisao():
     """
     Sorteia uma divisão entre todas as que o site permite montar:
     pelo menos 1 batalhão, no máximo 25 batalhões e largura de combate até 40.
+
+    Combina dois modos para cobrir bem tanto divisões jogáveis quanto casos extremos:
+      - 70% divisões com base de infantaria ou tanque leve (organização realista e
+        chance real de vir sem antitanque, permitindo ativar a mecânica de blindagem);
+      - 30% subconjunto aleatório livre de 1 a 4 tipos (para o modelo também aprender
+        o comportamento de composições extremas ou sem organização).
     """
+    tipos = list(BATALHOES)
+
+    if random.random() < 0.7:
+        # Escolhe uma base com organização (infantaria, tanque leve ou ambos)
+        base = random.choice([["infantaria"], ["infantaria"], ["tanque_leve"], ["infantaria", "tanque_leve"]])
+        extras = [t for t in tipos if t not in base]
+        qtd_extras = random.randint(0, len(extras))
+        tipos_ativos = base + random.sample(extras, qtd_extras)
+    else:
+        qtd_tipos = random.randint(1, len(tipos))
+        tipos_ativos = random.sample(tipos, qtd_tipos)
+
     while True:
-        divisao = {}
-        for tipo, batalhao in BATALHOES.items():
-            maximo = min(MAX_BATALHOES, LARGURA_MAXIMA // int(batalhao["largura"]))
-            divisao[tipo] = random.randint(0, maximo)
+        divisao = {tipo: 0 for tipo in tipos}
+        for tipo in tipos_ativos:
+            maximo = min(MAX_BATALHOES, LARGURA_MAXIMA // int(BATALHOES[tipo]["largura"]))
+            divisao[tipo] = random.randint(1, maximo)
         total = sum(divisao.values())
         largura = sum(BATALHOES[tipo]["largura"] * qtd for tipo, qtd in divisao.items())
         if 0 < total <= MAX_BATALHOES and largura <= LARGURA_MAXIMA:

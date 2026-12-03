@@ -1,8 +1,10 @@
+from pathlib import Path
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
-df = pd.read_csv("./data analysis\dataset.csv")
+CAMINHO_DATASET = Path(__file__).resolve().parent.parent / "dataset" / "dataset_treinamento_ia.csv"
+df = pd.read_csv(CAMINHO_DATASET)
 
 print(df.head())
 
