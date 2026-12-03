@@ -31,15 +31,21 @@ pasta_modulos = os.path.join(pasta_equipamentos, "modules")
 # Batalhões usados no projeto, com o equipamento do início do jogo (1936)
 BATALHOES = {
     "infantaria": {"arquivo": "infantry.txt", "sub_unit": "infantry", "equipamento": "infantry_equipment_1"},
+    "alpinistas": {"arquivo": "infantry.txt", "sub_unit": "mountaineers", "equipamento": "infantry_equipment_1"},
+    "fuzileiros": {"arquivo": "infantry.txt", "sub_unit": "marine", "equipamento": "infantry_equipment_1"},
     "artilharia": {"arquivo": "artillery_brigade.txt", "sub_unit": "artillery_brigade", "equipamento": "artillery_equipment_1"},
     "antitanque": {"arquivo": "anti_tank_brigade.txt", "sub_unit": "anti_tank_brigade", "equipamento": "anti_tank_equipment_1"},
-    # O tanque leve não tem um equipamento pronto: cada país monta o seu no designer.
-    # Usamos o chassi de 1934 com os módulos padrão do jogo e uma metralhadora pesada,
-    # a arma mais comum nos tanques leves do início do jogo.
+    # Tanques não têm equipamento pronto: cada país monta o seu no designer.
+    # Usamos os chassis iniciais (1934/1936) com módulos padrão do início do jogo.
     "tanque_leve": {
         "arquivo": "light_armor.txt", "sub_unit": "light_armor", "equipamento": "light_tank_chassis_1",
         "modulos": ["tank_light_one_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
                     "tank_gasoline_engine", "tank_heavy_machine_gun"],
+    },
+    "tanque_pesado": {
+        "arquivo": "heavy_armor.txt", "sub_unit": "heavy_armor", "equipamento": "heavy_tank_chassis_1",
+        "modulos": ["tank_heavy_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
+                    "tank_gasoline_engine", "tank_small_cannon"],
     },
 }
 
@@ -52,6 +58,7 @@ STATS = {
     "armor_value": "armor",
     "ap_attack": "piercing",
     "hardness": "hardness",
+    "build_cost_ic": "custo_ic",
 }
 
 # Terrenos do site (nome no jogo -> nome no projeto)
@@ -178,8 +185,12 @@ def gerar_tabela():
 
         # Modificadores do próprio batalhão (ex.: tanque leve tem breakthrough = 0.15, ou seja, +15%)
         for chave in STATS:
-            if isinstance(sub_unit.get(chave), (int, float)):
+            if chave != "build_cost_ic" and isinstance(sub_unit.get(chave), (int, float)):
                 stats[chave] *= 1 + sub_unit[chave]
+
+        # Custo industrial (IC) total de um batalhão = custo de 1 equipamento * quantidade exigida
+        qtd_equipamento = sum(v for v in sub_unit.get("need", {}).values() if isinstance(v, (int, float)))
+        stats["build_cost_ic"] *= qtd_equipamento
 
         linha = {
             "batalhao": nome_projeto,
@@ -190,9 +201,10 @@ def gerar_tabela():
         }
         linha.update({STATS[chave]: round(valor, 2) for chave, valor in stats.items()})
 
-        # Penalidade/bônus de ATAQUE por terreno (ex.: -0.2 = -20%), para uso futuro no simulador
+        # Penalidade/bônus de ATAQUE por terreno e contra fortes (ex.: -0.2 = -20%, +0.35 = +35%)
         for terreno_jogo, terreno_projeto in TERRENOS.items():
             linha[f"ataque_{terreno_projeto}"] = sub_unit.get(terreno_jogo, {}).get("attack", 0)
+        linha["ataque_forte"] = sub_unit.get("fort", {}).get("attack", 0)
 
         linhas.append(linha)
     return pd.DataFrame(linhas)

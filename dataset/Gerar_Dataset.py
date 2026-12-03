@@ -19,21 +19,29 @@ def sortear_divisao():
     pelo menos 1 batalhão, no máximo 25 batalhões e largura de combate até 40.
 
     Combina dois modos para cobrir bem tanto divisões jogáveis quanto casos extremos:
-      - 70% divisões com base de infantaria ou tanque leve (organização realista e
-        chance real de vir sem antitanque, permitindo ativar a mecânica de blindagem);
+      - 70% divisões com base de infantaria/forças especiais ou blindados (organização
+        realista e chance real de vir sem antitanque, ativando a mecânica de blindagem);
       - 30% subconjunto aleatório livre de 1 a 4 tipos (para o modelo também aprender
         o comportamento de composições extremas ou sem organização).
     """
     tipos = list(BATALHOES)
+    inf_base = ["infantaria", "alpinistas", "fuzileiros"]
+    tanque_base = ["tanque_leve", "tanque_pesado"]
 
     if random.random() < 0.7:
-        # Escolhe uma base com organização (infantaria, tanque leve ou ambos)
-        base = random.choice([["infantaria"], ["infantaria"], ["tanque_leve"], ["infantaria", "tanque_leve"]])
+        # Escolhe uma base com organização (infantaria/especialistas, blindados ou ambos)
+        modo = random.choice(["inf", "inf", "tanque", "mista"])
+        if modo == "inf":
+            base = [random.choice(inf_base)]
+        elif modo == "tanque":
+            base = [random.choice(tanque_base)]
+        else:
+            base = [random.choice(inf_base), random.choice(tanque_base)]
         extras = [t for t in tipos if t not in base]
-        qtd_extras = random.randint(0, len(extras))
+        qtd_extras = random.randint(0, min(2, len(extras)))
         tipos_ativos = base + random.sample(extras, qtd_extras)
     else:
-        qtd_tipos = random.randint(1, len(tipos))
+        qtd_tipos = random.randint(1, min(4, len(tipos)))
         tipos_ativos = random.sample(tipos, qtd_tipos)
 
     while True:
@@ -74,8 +82,8 @@ for i in range(quantidade_batalhas):
 
     # Atributos do Campo de Batalha
     terreno = random.choice(list(TERRENOS))  # Planície, Floresta, Colina, Montanha, Pântano
-    terrain_mod = round(terreno_efetivo(divisao_atacante, terreno), 3)  # considera a penalidade de cada batalhão
     fort_level = random.choice([0, 0, 0, 1, 2, 3, 5, 10])  # Maioria das batalhas sem forte
+    terrain_mod = round(terreno_efetivo(divisao_atacante, terreno, fort_level=fort_level), 3)  # considera terreno e forte por batalhão
     cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo presente
 
     #-------------------- Matemática do Combate -------------------------#
