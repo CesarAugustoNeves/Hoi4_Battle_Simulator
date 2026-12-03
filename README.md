@@ -59,6 +59,10 @@ pip install -r requirements.txt
 Na raiz do repositório:
 ```bash
 uvicorn backend.api:app --reload
+
+ou
+
+python -m uvicorn backend.api:app --reload
 ```
 Acesse no navegador: **http://127.0.0.1:8000**  
 Documentação interativa da API (Swagger): **http://127.0.0.1:8000/docs**
