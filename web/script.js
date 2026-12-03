@@ -7,19 +7,19 @@ let dadosOpcoes = null;
 // URL base da API: funciona tanto servido pelo FastAPI quanto aberto direto via file://
 const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
 
-// Composição inicial do modo Simulador Manual (clássico 7/2 com suportes)
+// Composição do modo Simulador Manual (começa zerada para o usuário montar do zero)
 const composicaoManual = {
-    infantaria: 7,
+    infantaria: 0,
     motorizada: 0,
     alpinistas: 0,
     fuzileiros: 0,
-    artilharia: 2,
+    artilharia: 0,
     antitanque: 0,
     tanque_leve: 0,
     tanque_medio: 0,
     tanque_pesado: 0,
-    engenharia: 1,
-    artilharia_suporte: 1,
+    engenharia: 0,
+    artilharia_suporte: 0,
     antiaerea_suporte: 0,
     antitanque_suporte: 0,
     reconhecimento: 0,
@@ -194,9 +194,27 @@ function inicializarTooltipsTerreno() {
     window.addEventListener('scroll', () => tooltip.classList.add('hidden'), { passive: true });
 }
 
+function zerarComposicaoManual() {
+    Object.keys(composicaoManual).forEach(chave => {
+        composicaoManual[chave] = 0;
+    });
+    UNIDADES_COMBATE_META.forEach(u => {
+        const el = document.getElementById(`qty-${u.chave}`);
+        if (el) el.textContent = '0';
+    });
+    UNIDADES_SUPORTE_META.forEach(s => {
+        const cb = document.getElementById(`sup-${s.chave}`);
+        if (cb) cb.checked = false;
+    });
+    atualizarContadorManual();
+}
+
 // Alternador Principal: Otimizador vs Simulador Manual (1x1)
 function trocarModoApp(modo) {
+    if (appModo === modo) return;
     appModo = modo;
+    ultimaResposta = null;
+
     document.querySelectorAll('.mode-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.appMode === modo);
     });
@@ -206,6 +224,17 @@ function trocarModoApp(modo) {
     document.getElementById('optimizer-only-controls').classList.toggle('hidden', isSim);
     document.getElementById('result-tabs').classList.toggle('hidden', isSim);
 
+    // Limpa completamente o painel de resultados da aba anterior
+    document.getElementById('results').classList.add('hidden');
+    document.getElementById('error-box').classList.add('hidden');
+    document.getElementById('loading').classList.add('hidden');
+
+    const emptyState = document.getElementById('empty-state');
+    emptyState.classList.remove('hidden');
+    emptyState.innerHTML = isSim
+        ? 'Monte sua divisão atacante à esquerda, configure o cenário e clique em <strong>Simular Batalha (IA)</strong> para avaliar no modelo XGBoost.'
+        : 'Configure o terreno, o inimigo alvo e os parâmetros à esquerda e clique em <strong>Gerar Template Ideal</strong> para consultar o modelo XGBoost.';
+
     document.getElementById('btn-otimizar').textContent = isSim
         ? 'Simular Batalha (IA)'
         : 'Gerar Template Ideal';
@@ -214,7 +243,7 @@ function trocarModoApp(modo) {
         : 'Composição Recomendada';
 
     if (isSim) {
-        atualizarPreviewManual();
+        zerarComposicaoManual();
     }
 }
 
