@@ -88,6 +88,10 @@ function montarHtmlTooltipTerreno(chave) {
                 <span>Atrito</span>
                 <span class="${atritoClasse}">${atritoPct}%</span>
             </div>
+            <div class="tooltip-row">
+                <span>Máx. Fortificação Base</span>
+                <span class="val-neu">Nível ${info.max_forte}</span>
+            </div>
         </div>
         ${blocoUnidades}
         <div class="tooltip-note">${DICAS_TERRENO[chave] || ''}</div>
@@ -140,11 +144,45 @@ function inicializarTooltipsTerreno() {
 carregarOpcoesTooltip();
 inicializarTooltipsTerreno();
 
+// Limite natural de fortificações por terreno (common/terrain/00_terrain.txt)
+const LIMITE_FORTE_BASE = {
+    planicie: { nome: 'Planície', max: 5 },
+    deserto:  { nome: 'Deserto',  max: 4 },
+    floresta: { nome: 'Floresta', max: 4 },
+    colina:   { nome: 'Colina',   max: 5 },
+    urbano:   { nome: 'Urbano',   max: 5 },
+    selva:    { nome: 'Selva',    max: 3 },
+    pantano:  { nome: 'Pântano',  max: 3 },
+    montanha: { nome: 'Montanha', max: 4 },
+};
+
+function atualizarLimiteForte() {
+    const terreno = document.getElementById('terreno').value;
+    const avancados = document.getElementById('permitir_fortes_avancados').checked;
+    const fortInput = document.getElementById('fort_level');
+    const fortHelp = document.getElementById('fort-help');
+
+    const infoApi = dadosOpcoes?.terrenos_info?.[terreno];
+    const nomeTerreno = infoApi?.nome || LIMITE_FORTE_BASE[terreno]?.nome || terreno;
+    const maxBase = infoApi?.max_forte ?? LIMITE_FORTE_BASE[terreno]?.max ?? 5;
+    const limite = avancados ? 10 : maxBase;
+
+    fortInput.max = limite;
+    if (parseInt(fortInput.value, 10) > limite) {
+        fortInput.value = limite;
+    }
+
+    fortHelp.textContent = avancados
+        ? `Fortificações avançadas ativadas em ${nomeTerreno}: até nível 10 (base sem upgrades: ${maxBase})`
+        : `Limite natural em ${nomeTerreno}: até nível ${maxBase} (sem upgrades de tecnologia)`;
+}
+
 // Seleção interativa dos cards de terreno
 function selecionarTerreno(element, nomeTerreno) {
     document.querySelectorAll('.terrain-card').forEach(card => card.classList.remove('active'));
     element.classList.add('active');
     document.getElementById('terreno').value = nomeTerreno;
+    atualizarLimiteForte();
 }
 
 // Controles de Suprimento (Atacante e Defensor)
@@ -300,6 +338,7 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         rio: document.getElementById('rio').value,
         inimigo: document.getElementById('inimigo').value,
         fort_level: parseInt(document.getElementById('fort_level').value, 10),
+        permitir_fortes_avancados: document.getElementById('permitir_fortes_avancados').checked,
         combat_width: parseInt(document.getElementById('combat_width').value, 10),
         cas_support: document.getElementById('cas_support').checked ? 1 : 0,
         def_cas_support: document.getElementById('def_cas_support').checked ? 1 : 0,

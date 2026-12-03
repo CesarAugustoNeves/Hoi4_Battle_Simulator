@@ -137,10 +137,15 @@ class TestOtimizadorEAPI(unittest.TestCase):
         self.assertLessEqual(cb["status"]["custo_ic"], rec["status"]["custo_ic"])
 
     def test_doutrina_terreno_e_cenario_dificil(self):
-        # Cenário difícil (Pântano + Forte 4 + largura 25) não deve falhar quando chance < 50%
+        # Pântano tem limite natural de forte nível 3; nível 4 sem flag avançada deve ser rejeitado
+        with self.assertRaises(ValueError):
+            otimizar_divisao(terreno="pantano", fort_level=4, largura_combate=25)
+
+        # Cenário difícil (Pântano + Forte 4 com fortes avançados + largura 25) não deve falhar quando chance < 50%
         res_pantano = otimizar_divisao(
             terreno="pantano",
             fort_level=4,
+            permitir_fortes_avancados=True,
             largura_combate=25,
             cas_support=1,
             inimigo="infantaria_artilharia",
@@ -212,6 +217,12 @@ class TestOtimizadorEAPI(unittest.TestCase):
         # Largura acima de 40 deve ser rejeitada com 422
         r_inv = client.post("/api/otimizar", json={"terreno": "planicie", "combat_width": 80})
         self.assertEqual(r_inv.status_code, 422)
+
+        # Deserto tem limite natural de forte 4; nível 5 sem flag avançada retorna 400, com flag retorna 200
+        r_forte_blo = client.post("/api/otimizar", json={"terreno": "deserto", "fort_level": 5})
+        self.assertEqual(r_forte_blo.status_code, 400)
+        r_forte_ok = client.post("/api/otimizar", json={"terreno": "deserto", "fort_level": 5, "permitir_fortes_avancados": True})
+        self.assertEqual(r_forte_ok.status_code, 200)
 
         # Front-end servido na raiz
         r_web = client.get("/")

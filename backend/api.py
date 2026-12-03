@@ -49,6 +49,7 @@ class OtimizacaoRequest(BaseModel):
     ] = "planicie"
     rio: Literal["nenhum", "pequeno", "grande"] = "nenhum"
     fort_level: int = Field(default=0, ge=0, le=10)
+    permitir_fortes_avancados: bool = False
     combat_width: int = Field(default=30, ge=6, le=LARGURA_MAXIMA)
     cas_support: int = Field(default=0, ge=0, le=1)
     def_cas_support: int = Field(default=0, ge=0, le=1)
@@ -122,6 +123,7 @@ def api_otimizar(req: OtimizacaoRequest):
             terreno=req.terreno,
             rio=req.rio,
             fort_level=req.fort_level,
+            permitir_fortes_avancados=req.permitir_fortes_avancados,
             largura_combate=req.combat_width,
             cas_support=req.cas_support,
             def_cas_support=req.def_cas_support,

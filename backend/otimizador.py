@@ -14,6 +14,7 @@ from backend.batalhoes import (
     COMPANHIAS_SUPORTE,
     LARGURA_MAXIMA,
     MAX_BATALHOES,
+    MAX_FORTE_AVANCADO,
     RIOS_INFO,
     TERRENOS,
     TERRENOS_INFO,
@@ -348,6 +349,7 @@ def otimizar_divisao(
     atk_supply=1.0,
     def_supply=1.0,
     rio="nenhum",
+    permitir_fortes_avancados=False,
 ):
     """
     Busca a melhor divisão atacante para os parâmetros fornecidos.
@@ -358,8 +360,13 @@ def otimizar_divisao(
         raise ValueError(f"Terreno inválido: '{terreno}'. Use um de {list(TERRENOS)}.")
     if rio not in RIOS_INFO:
         raise ValueError(f"Tipo de rio inválido: '{rio}'. Use um de {list(RIOS_INFO)}.")
-    if not (0 <= fort_level <= 10):
-        raise ValueError("fort_level deve estar entre 0 e 10.")
+
+    max_forte = MAX_FORTE_AVANCADO if permitir_fortes_avancados else TERRENOS_INFO[terreno]["max_forte"]
+    if not (0 <= fort_level <= max_forte):
+        raise ValueError(
+            f"fort_level deve estar entre 0 e {max_forte} em {TERRENOS_INFO[terreno]['nome']} "
+            "(ative 'permitir_fortes_avancados' para permitir até nível 10)."
+        )
     if not (6 <= largura_combate <= LARGURA_MAXIMA):
         raise ValueError(f"largura_combate deve estar entre 6 e {LARGURA_MAXIMA}.")
     if not (0.3 <= atk_supply <= 1.0) or not (0.3 <= def_supply <= 1.0):

@@ -38,15 +38,18 @@ TERRENOS = {
 }
 
 # Metadados oficiais de cada terreno (common/terrain/00_terrain.txt)
+# max_forte: limite base de bunker sem tecnologias de upgrade (teto absoluto com upgrades = 10)
+MAX_FORTE_AVANCADO = 10
+
 TERRENOS_INFO = {
-    "planicie": {"nome": "Planície", "penalidade_ataque": 0.00, "largura_terreno": 70, "atrito": 0.00},
-    "deserto":  {"nome": "Deserto",  "penalidade_ataque": 0.00, "largura_terreno": 70, "atrito": 0.15},
-    "floresta": {"nome": "Floresta", "penalidade_ataque": -0.15, "largura_terreno": 60, "atrito": 0.00},
-    "colina":   {"nome": "Colina",   "penalidade_ataque": -0.25, "largura_terreno": 70, "atrito": 0.00},
-    "urbano":   {"nome": "Urbano",   "penalidade_ataque": -0.30, "largura_terreno": 80, "atrito": 0.00},
-    "selva":    {"nome": "Selva",    "penalidade_ataque": -0.30, "largura_terreno": 60, "atrito": 0.20},
-    "pantano":  {"nome": "Pântano",  "penalidade_ataque": -0.40, "largura_terreno": 50, "atrito": 0.35},
-    "montanha": {"nome": "Montanha", "penalidade_ataque": -0.50, "largura_terreno": 50, "atrito": 0.30},
+    "planicie": {"nome": "Planície", "penalidade_ataque": 0.00, "largura_terreno": 70, "atrito": 0.00, "max_forte": 5},
+    "deserto":  {"nome": "Deserto",  "penalidade_ataque": 0.00, "largura_terreno": 70, "atrito": 0.15, "max_forte": 4},
+    "floresta": {"nome": "Floresta", "penalidade_ataque": -0.15, "largura_terreno": 60, "atrito": 0.00, "max_forte": 4},
+    "colina":   {"nome": "Colina",   "penalidade_ataque": -0.25, "largura_terreno": 70, "atrito": 0.00, "max_forte": 5},
+    "urbano":   {"nome": "Urbano",   "penalidade_ataque": -0.30, "largura_terreno": 80, "atrito": 0.00, "max_forte": 5},
+    "selva":    {"nome": "Selva",    "penalidade_ataque": -0.30, "largura_terreno": 60, "atrito": 0.20, "max_forte": 3},
+    "pantano":  {"nome": "Pântano",  "penalidade_ataque": -0.40, "largura_terreno": 50, "atrito": 0.35, "max_forte": 3},
+    "montanha": {"nome": "Montanha", "penalidade_ataque": -0.50, "largura_terreno": 50, "atrito": 0.30, "max_forte": 4},
 }
 
 # Travessia de rios oficial do HOI4 (common/defines/00_defines.lua)
