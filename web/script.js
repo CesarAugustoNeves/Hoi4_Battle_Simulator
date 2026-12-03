@@ -1,15 +1,52 @@
-// Estado da última resposta da API para alternar entre Mais Eficaz e Custo-Benefício
+// Estado global da interface
+let appModo = 'otimizador'; // 'otimizador' | 'simulador'
 let ultimaResposta = null;
 let modoAtual = 'recomendada';
+let dadosOpcoes = null;
 
 // URL base da API: funciona tanto servido pelo FastAPI quanto aberto direto via file://
 const API_BASE = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
 
-// Metadados dos terrenos e batalhões carregados de /api/opcoes (com fallback local)
-let dadosOpcoes = null;
+// Composição inicial do modo Simulador Manual (clássico 7/2 com suportes)
+const composicaoManual = {
+    infantaria: 7,
+    motorizada: 0,
+    alpinistas: 0,
+    fuzileiros: 0,
+    artilharia: 2,
+    antitanque: 0,
+    tanque_leve: 0,
+    tanque_medio: 0,
+    tanque_pesado: 0,
+    engenharia: 1,
+    artilharia_suporte: 1,
+    antiaerea_suporte: 0,
+    antitanque_suporte: 0,
+    reconhecimento: 0,
+};
+
+const UNIDADES_COMBATE_META = [
+    { chave: 'infantaria', nome: 'Infantaria', largura: 2, icone: '🪖' },
+    { chave: 'motorizada', nome: 'Motorizada', largura: 2, icone: '🚚' },
+    { chave: 'alpinistas', nome: 'Alpinistas', largura: 2, icone: '⛰️' },
+    { chave: 'fuzileiros', nome: 'Fuzileiros', largura: 2, icone: '⚓' },
+    { chave: 'artilharia', nome: 'Artilharia', largura: 3, icone: '💥' },
+    { chave: 'antitanque', nome: 'Antitanque', largura: 1, icone: '🏹' },
+    { chave: 'tanque_leve', nome: 'Tanque Leve', largura: 2, icone: '🚜' },
+    { chave: 'tanque_medio', nome: 'Tanque Médio', largura: 2, icone: '🚜' },
+    { chave: 'tanque_pesado', nome: 'Tanque Pesado', largura: 2, icone: '🛡️' },
+];
+
+const UNIDADES_SUPORTE_META = [
+    { chave: 'engenharia', nome: 'Engenharia' },
+    { chave: 'artilharia_suporte', nome: 'Artilharia Sup.' },
+    { chave: 'antiaerea_suporte', nome: 'Antiaérea Sup.' },
+    { chave: 'antitanque_suporte', nome: 'Antitanque Sup.' },
+    { chave: 'reconhecimento', nome: 'Reconhecimento' },
+];
 
 const DICAS_TERRENO = {
-    planicie: 'Terreno aberto ideal para divisões blindadas (Tanque Médio / Pesado).',
+    planicie: 'Terreno aberto ideal para divisões blindadas (Tanque Médio / Motorizada).',
     deserto: 'Sem penalidade de ataque, mas com 15% de atrito e desgaste de suprimento.',
     floresta: 'Artilharia e blindados sofrem penalidades; boa cobertura para infantaria.',
     colina: 'Alpinistas (+20%) reduzem a penalidade base de -25% para apenas -5%.',
@@ -19,6 +56,25 @@ const DICAS_TERRENO = {
     montanha: 'Terreno mais difícil (-50%). Alpinistas (+35%) são essenciais para atacar.',
 };
 
+const LIMITE_FORTE_BASE = {
+    planicie: { nome: 'Planície', max: 5 },
+    deserto:  { nome: 'Deserto',  max: 4 },
+    floresta: { nome: 'Floresta', max: 4 },
+    colina:   { nome: 'Colina',   max: 5 },
+    urbano:   { nome: 'Urbano',   max: 5 },
+    selva:    { nome: 'Selva',    max: 3 },
+    pantano:  { nome: 'Pântano',  max: 3 },
+    montanha: { nome: 'Montanha', max: 4 },
+};
+
+const ENTRINCHEIRAMENTO_PADRAO = {
+    infantaria_artilharia: 12,
+    infantaria_entrincheirada: 15,
+    defesa_antitanque: 15,
+    blindada: 8,
+    misto: 12,
+};
+
 async function carregarOpcoesTooltip() {
     try {
         const resp = await fetch(`${API_BASE}/api/opcoes`);
@@ -26,7 +82,7 @@ async function carregarOpcoesTooltip() {
             dadosOpcoes = await resp.json();
         }
     } catch {
-        // Se a API estiver offline, o tooltip ainda mostra as informações básicas
+        // Fallback local já cobre tooltips básicos e limites
     }
 }
 
@@ -50,7 +106,6 @@ function montarHtmlTooltipTerreno(chave) {
     const atritoPct = Math.round(info.atrito * 100);
     const atritoClasse = atritoPct > 0 ? 'val-neg' : 'val-neu';
 
-    // Lista modificadores reais de cada batalhão de combate neste terreno
     const linhasUnidades = [];
     Object.values(batalhoes)
         .filter(b => b.tipo === 'combate')
@@ -103,7 +158,6 @@ function posicionarTooltip(card, tooltip) {
     const margem = 10;
     const tipRect = tooltip.getBoundingClientRect();
 
-    // Tenta mostrar à direita do card; se não couber, mostra abaixo/acima
     let left = rect.right + margem;
     let top = rect.top;
 
@@ -125,8 +179,7 @@ function inicializarTooltipsTerreno() {
 
     document.querySelectorAll('.terrain-card[data-terreno]').forEach(card => {
         const mostrar = () => {
-            const chave = card.dataset.terreno;
-            tooltip.innerHTML = montarHtmlTooltipTerreno(chave);
+            tooltip.innerHTML = montarHtmlTooltipTerreno(card.dataset.terreno);
             tooltip.classList.remove('hidden');
             posicionarTooltip(card, tooltip);
         };
@@ -141,26 +194,124 @@ function inicializarTooltipsTerreno() {
     window.addEventListener('scroll', () => tooltip.classList.add('hidden'), { passive: true });
 }
 
-carregarOpcoesTooltip();
-inicializarTooltipsTerreno();
+// Alternador Principal: Otimizador vs Simulador Manual (1x1)
+function trocarModoApp(modo) {
+    appModo = modo;
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.appMode === modo);
+    });
 
-// Limite natural de fortificações por terreno (common/terrain/00_terrain.txt)
-const LIMITE_FORTE_BASE = {
-    planicie: { nome: 'Planície', max: 5 },
-    deserto:  { nome: 'Deserto',  max: 4 },
-    floresta: { nome: 'Floresta', max: 4 },
-    colina:   { nome: 'Colina',   max: 5 },
-    urbano:   { nome: 'Urbano',   max: 5 },
-    selva:    { nome: 'Selva',    max: 3 },
-    pantano:  { nome: 'Pântano',  max: 3 },
-    montanha: { nome: 'Montanha', max: 4 },
-};
+    const isSim = modo === 'simulador';
+    document.getElementById('manual-builder').classList.toggle('hidden', !isSim);
+    document.getElementById('optimizer-only-controls').classList.toggle('hidden', isSim);
+    document.getElementById('result-tabs').classList.toggle('hidden', isSim);
 
+    document.getElementById('btn-otimizar').textContent = isSim
+        ? 'Simular Batalha (IA)'
+        : 'Gerar Template Ideal';
+    document.getElementById('result-panel-title').textContent = isSim
+        ? 'Resultado da Simulação (1×1)'
+        : 'Composição Recomendada';
+
+    if (isSim) {
+        atualizarPreviewManual();
+    }
+}
+
+// Construtor Manual de Divisão
+function inicializarConstrutorManual() {
+    const combatGrid = document.getElementById('manual-combat-inputs');
+    const supportGrid = document.getElementById('manual-support-inputs');
+
+    combatGrid.innerHTML = '';
+    UNIDADES_COMBATE_META.forEach(u => {
+        const div = document.createElement('div');
+        div.className = 'unit-counter-item';
+        div.innerHTML = `
+            <span class="unit-counter-name" title="${u.nome} (largura ${u.largura})">${u.icone} ${u.nome}</span>
+            <div class="unit-counter-controls">
+                <button type="button" class="qty-btn" onclick="alterarUnidadeManual('${u.chave}', -1)">-</button>
+                <span class="qty-val" id="qty-${u.chave}">${composicaoManual[u.chave]}</span>
+                <button type="button" class="qty-btn" onclick="alterarUnidadeManual('${u.chave}', 1)">+</button>
+            </div>
+        `;
+        combatGrid.appendChild(div);
+    });
+
+    supportGrid.innerHTML = '';
+    UNIDADES_SUPORTE_META.forEach(s => {
+        const label = document.createElement('label');
+        label.className = 'support-check-item';
+        const checked = composicaoManual[s.chave] ? 'checked' : '';
+        label.innerHTML = `
+            <input type="checkbox" id="sup-${s.chave}" ${checked} onchange="alterarSuporteManual('${s.chave}', this.checked)">
+            <span>${s.nome}</span>
+        `;
+        supportGrid.appendChild(label);
+    });
+
+    atualizarContadorManual();
+}
+
+function calcularTotaisManuais() {
+    let largura = 0;
+    let batalhoes = 0;
+    UNIDADES_COMBATE_META.forEach(u => {
+        const q = composicaoManual[u.chave] || 0;
+        batalhoes += q;
+        largura += q * u.largura;
+    });
+    return { largura, batalhoes };
+}
+
+function alterarUnidadeManual(chave, delta) {
+    const atual = composicaoManual[chave] || 0;
+    const novo = atual + delta;
+    if (novo < 0) return;
+
+    const meta = UNIDADES_COMBATE_META.find(u => u.chave === chave);
+    const { largura, batalhoes } = calcularTotaisManuais();
+    if (delta > 0 && (largura + meta.largura > 40 || batalhoes + 1 > 25)) {
+        return;
+    }
+
+    composicaoManual[chave] = novo;
+    document.getElementById(`qty-${chave}`).textContent = novo;
+    atualizarContadorManual();
+    atualizarPreviewManual();
+}
+
+function alterarSuporteManual(chave, ativo) {
+    composicaoManual[chave] = ativo ? 1 : 0;
+    atualizarPreviewManual();
+}
+
+function atualizarContadorManual() {
+    const { largura, batalhoes } = calcularTotaisManuais();
+    document.getElementById('manual-counter').textContent = `Largura: ${largura}/40 • ${batalhoes}/25`;
+}
+
+function atualizarPreviewManual() {
+    const lista = [];
+    UNIDADES_COMBATE_META.forEach(u => {
+        const q = composicaoManual[u.chave] || 0;
+        if (q > 0) lista.push(`${q}x ${u.nome}`);
+    });
+    UNIDADES_SUPORTE_META.forEach(s => {
+        if (composicaoManual[s.chave]) lista.push(`1x Companhia ${s.nome}`);
+    });
+    if (!document.getElementById('results').classList.contains('hidden')) {
+        renderizarDesignerHOI4(lista);
+    }
+}
+
+// Controles de Terreno, Forte, Planejamento, Entrincheiramento e Suprimento
 function atualizarLimiteForte() {
     const terreno = document.getElementById('terreno').value;
     const avancados = document.getElementById('permitir_fortes_avancados').checked;
     const fortInput = document.getElementById('fort_level');
     const fortHelp = document.getElementById('fort-help');
+    const direcoes = parseInt(document.getElementById('direcoes_ataque').value, 10) || 1;
 
     const infoApi = dadosOpcoes?.terrenos_info?.[terreno];
     const nomeTerreno = infoApi?.nome || LIMITE_FORTE_BASE[terreno]?.nome || terreno;
@@ -168,16 +319,20 @@ function atualizarLimiteForte() {
     const limite = avancados ? 10 : maxBase;
 
     fortInput.max = limite;
-    if (parseInt(fortInput.value, 10) > limite) {
+    let fortVal = parseInt(fortInput.value, 10) || 0;
+    if (fortVal > limite) {
+        fortVal = limite;
         fortInput.value = limite;
     }
 
+    const fortEfetivo = fortVal > 0 ? Math.max(1, fortVal - (direcoes - 1)) : 0;
+    const extraFlank = (fortVal > 0 && direcoes > 1) ? ` • Efetivo c/ ${direcoes} direções: ${fortEfetivo}` : '';
+
     fortHelp.textContent = avancados
-        ? `Fortificações avançadas ativadas em ${nomeTerreno}: até nível 10 (base sem upgrades: ${maxBase})`
-        : `Limite natural em ${nomeTerreno}: até nível ${maxBase} (sem upgrades de tecnologia)`;
+        ? `Avançados em ${nomeTerreno}: até nível 10 (base: ${maxBase})${extraFlank}`
+        : `Limite natural em ${nomeTerreno}: até nível ${maxBase}${extraFlank}`;
 }
 
-// Seleção interativa dos cards de terreno
 function selecionarTerreno(element, nomeTerreno) {
     document.querySelectorAll('.terrain-card').forEach(card => card.classList.remove('active'));
     element.classList.add('active');
@@ -185,7 +340,45 @@ function selecionarTerreno(element, nomeTerreno) {
     atualizarLimiteForte();
 }
 
-// Controles de Suprimento (Atacante e Defensor)
+function atualizarPlanejamento(valorStr) {
+    const pct = parseInt(valorStr, 10);
+    const label = document.getElementById('planning-label');
+    const card = document.getElementById('atk_planning').closest('.supply-card');
+
+    label.textContent = pct === 0 ? '+0% • Sem Plano' : `+${pct}% Ataque & Break.`;
+    card.querySelectorAll('.preset-btn').forEach(btn => {
+        const num = parseInt(btn.textContent.replace(/[^\d]/g, ''), 10);
+        btn.classList.toggle('active', num === pct);
+    });
+}
+
+function definirPlanejamento(pct) {
+    document.getElementById('atk_planning').value = pct;
+    atualizarPlanejamento(pct);
+}
+
+function atualizarEntrincheiramento(valorStr) {
+    const val = parseInt(valorStr, 10);
+    const label = document.getElementById('entrenchment-label');
+    const card = document.getElementById('def_entrenchment').closest('.supply-card');
+
+    label.textContent = `${val} (+${val * 2}% Defesa)`;
+    card.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.toggle('active', parseInt(btn.textContent, 10) === val);
+    });
+}
+
+function definirEntrincheiramento(val) {
+    document.getElementById('def_entrenchment').value = val;
+    atualizarEntrincheiramento(val);
+}
+
+function atualizarEntrincheiramentoPadrao() {
+    const inimigo = document.getElementById('inimigo').value;
+    const padrao = ENTRINCHEIRAMENTO_PADRAO[inimigo] ?? 12;
+    definirEntrincheiramento(padrao);
+}
+
 function atualizarSuprimento(lado, valorStr) {
     const pct = parseInt(valorStr, 10);
     const label = document.getElementById(`${lado}-supply-label`);
@@ -218,7 +411,7 @@ function definirSuprimento(lado, pct) {
     atualizarSuprimento(lado, pct);
 }
 
-// Alterna entre a opção "Mais Eficaz" e "Melhor Custo-Benefício (IC)"
+// Alterna entre "Mais Eficaz" e "Melhor Custo-Benefício (IC)" no modo Otimizador
 function trocarModoResultado(modo) {
     if (!ultimaResposta || !ultimaResposta[modo]) return;
     modoAtual = modo;
@@ -246,17 +439,17 @@ function renderizarDesignerHOI4(composicao) {
         if (lower.includes('engenharia')) return '🛠️';
         if (lower.includes('antiaérea') || lower.includes('aa')) return '🎯';
         if (lower.includes('antitanque')) return '🏹';
+        if (lower.includes('recon')) return '🔭';
         if (lower.includes('artilharia')) return '💥';
+        if (lower.includes('motorizada')) return '🚚';
         if (lower.includes('alpinista')) return '⛰️';
         if (lower.includes('fuzileiro')) return '⚓';
         if (lower.includes('infantaria')) return '🪖';
         if (lower.includes('tanque pesado')) return '🛡️';
         if (lower.includes('tanque') || lower.includes('blindado')) return '🚜';
-        if (lower.includes('recon')) return '🔭';
         return '🎖️';
     };
 
-    // Separa entre suporte (companhias) e combate (batalhões)
     composicao.forEach(item => {
         if (item.toLowerCase().includes('companhia')) {
             suporte.push(item.replace(/^\d+x\s*/, ''));
@@ -274,7 +467,6 @@ function renderizarDesignerHOI4(composicao) {
         }
     });
 
-    // Renderiza Coluna de Suporte (Até 5 slots)
     for (let i = 0; i < 5; i++) {
         const slot = document.createElement('div');
         if (suporte[i]) {
@@ -288,7 +480,6 @@ function renderizarDesignerHOI4(composicao) {
         supportContainer.appendChild(slot);
     }
 
-    // Renderiza Grade de Combate (25 slots: 5 colunas x 5 linhas)
     for (let i = 0; i < 25; i++) {
         const slot = document.createElement('div');
         if (combate[i]) {
@@ -307,9 +498,14 @@ function renderizarOpcao(opcao, parametros) {
     renderizarDesignerHOI4(opcao.composicao);
 
     const status = opcao.status;
-    document.getElementById('stat-vitoria').textContent = `${opcao.chance_vitoria.toFixed(1)}%`;
+    const vitoriaEl = document.getElementById('stat-vitoria');
+    vitoriaEl.textContent = `${opcao.chance_vitoria.toFixed(1)}% (${opcao.resultado})`;
+    vitoriaEl.style.color = opcao.classe_prevista === 1 ? '#4CAF50' : '#ff6b6b';
+
     document.getElementById('stat-ic').textContent = `${Math.round(status.custo_ic)} IC`;
-    document.getElementById('stat-width').textContent = `${status.largura} / ${parametros.largura_combate}`;
+    document.getElementById('stat-width').textContent = appModo === 'simulador'
+        ? `${status.largura} / 40`
+        : `${status.largura} / ${parametros.largura_combate}`;
 
     document.getElementById('stat-org').textContent = status.organizacao.toFixed(1);
     document.getElementById('stat-soft').textContent = status.soft_attack.toFixed(1);
@@ -326,24 +522,27 @@ function renderizarOpcao(opcao, parametros) {
         lista.appendChild(li);
     });
 
-    document.getElementById('meta-info').textContent =
-        `Inimigo: ${parametros.inimigo_nome} • ${parametros.candidatas_avaliadas} composições avaliadas pelo modelo XGBoost.`;
+    document.getElementById('meta-info').textContent = appModo === 'simulador'
+        ? `Inimigo: ${parametros.inimigo_nome} • Simulação direta da sua divisão pelo modelo XGBoost.`
+        : `Inimigo: ${parametros.inimigo_nome} • ${parametros.candidatas_avaliadas} composições avaliadas pelo modelo XGBoost.`;
 }
 
 document.getElementById('optimizer-form').addEventListener('submit', async function (e) {
     e.preventDefault();
 
-    const payload = {
+    const basePayload = {
         terreno: document.getElementById('terreno').value,
         rio: document.getElementById('rio').value,
         inimigo: document.getElementById('inimigo').value,
         fort_level: parseInt(document.getElementById('fort_level').value, 10),
         permitir_fortes_avancados: document.getElementById('permitir_fortes_avancados').checked,
-        combat_width: parseInt(document.getElementById('combat_width').value, 10),
+        direcoes_ataque: parseInt(document.getElementById('direcoes_ataque').value, 10),
         cas_support: document.getElementById('cas_support').checked ? 1 : 0,
         def_cas_support: document.getElementById('def_cas_support').checked ? 1 : 0,
         atk_supply: parseInt(document.getElementById('atk_supply').value, 10) / 100,
         def_supply: parseInt(document.getElementById('def_supply').value, 10) / 100,
+        atk_planning: parseInt(document.getElementById('atk_planning').value, 10) / 100,
+        def_entrenchment: parseInt(document.getElementById('def_entrenchment').value, 10),
     };
 
     const btn = document.getElementById('btn-otimizar');
@@ -359,7 +558,22 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
     btn.disabled = true;
 
     try {
-        const resposta = await fetch(`${API_BASE}/api/otimizar`, {
+        let endpoint = `${API_BASE}/api/otimizar`;
+        let payload = basePayload;
+
+        if (appModo === 'simulador') {
+            endpoint = `${API_BASE}/api/simular`;
+            payload = { ...basePayload, composicao: { ...composicaoManual } };
+        } else {
+            const orcamentoVal = document.getElementById('orcamento_ic').value;
+            payload = {
+                ...basePayload,
+                combat_width: parseInt(document.getElementById('combat_width').value, 10),
+                orcamento_ic: orcamentoVal ? parseInt(orcamentoVal, 10) : null,
+            };
+        }
+
+        const resposta = await fetch(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
@@ -370,13 +584,19 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
             throw new Error(detalhe.detail || `Erro HTTP ${resposta.status}`);
         }
 
-        ultimaResposta = await resposta.json();
-        modoAtual = 'recomendada';
-        document.querySelectorAll('.tab-btn').forEach(btnTab => {
-            btnTab.classList.toggle('active', btnTab.dataset.modo === modoAtual);
-        });
+        const dados = await resposta.json();
+        ultimaResposta = dados;
 
-        renderizarOpcao(ultimaResposta.recomendada, ultimaResposta.parametros);
+        if (appModo === 'simulador') {
+            renderizarOpcao(dados.resultado, dados.parametros);
+        } else {
+            modoAtual = 'recomendada';
+            document.querySelectorAll('.tab-btn').forEach(btnTab => {
+                btnTab.classList.toggle('active', btnTab.dataset.modo === modoAtual);
+            });
+            renderizarOpcao(dados.recomendada, dados.parametros);
+        }
+
         results.classList.remove('hidden');
     } catch (erro) {
         errorBox.textContent = `Não foi possível consultar a API (${erro.message}). Verifique se o servidor FastAPI está rodando com: python -m uvicorn backend.api:app --reload`;
@@ -386,3 +606,9 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         btn.disabled = false;
     }
 });
+
+// Inicialização
+carregarOpcoesTooltip();
+inicializarTooltipsTerreno();
+inicializarConstrutorManual();
+atualizarLimiteForte();

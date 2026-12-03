@@ -33,7 +33,7 @@ def sortear_divisao():
       - 30% subconjunto aleatório livre de 1 a 4 tipos de combate.
     """
     tipos = list(BATALHOES_COMBATE)
-    inf_base = ["infantaria", "alpinistas", "fuzileiros"]
+    inf_base = ["infantaria", "motorizada", "alpinistas", "fuzileiros"]
     tanque_base = ["tanque_leve", "tanque_medio", "tanque_pesado"]
 
     if random.random() < 0.7:
@@ -85,6 +85,7 @@ for i in range(quantidade_batalhas):
     atk_hardness = round(atk["hardness"], 2)
     atk_air_attack = round(atk["air_attack"], 2)
     atk_supply = round(random.uniform(0.3, 1.0), 2)
+    atk_planning = round(random.uniform(0.0, 0.30), 2)  # Barra de planejamento (0% a +30%, PLANNING_MAX)
 
     # Atributos da Divisão Defensora (também calculados a partir de batalhões sorteados)
     divisao_defensora = sortear_divisao()
@@ -114,7 +115,7 @@ for i in range(quantidade_batalhas):
         def_defense=def_defense, def_soft_attack=def_soft_attack, def_hard_attack=def_hard_attack,
         def_org=def_org, def_piercing=def_piercing, def_entrenchment=def_entrenchment, def_supply=def_supply,
         terrain_mod=terrain_mod, fort_level=fort_level, cas_support=cas_support,
-        def_cas_support=def_cas_support, atk_air_attack=atk_air_attack,
+        def_cas_support=def_cas_support, atk_air_attack=atk_air_attack, atk_planning=atk_planning,
     )
 
     # 1 se Atacante venceu, 0 se Defensor venceu
@@ -129,6 +130,7 @@ for i in range(quantidade_batalhas):
         'atk_hardness': atk_hardness,
         'atk_air_attack': atk_air_attack,
         'atk_supply': atk_supply,
+        'atk_planning': atk_planning,
         'def_defense': def_defense,
         'def_soft_attack': def_soft_attack,
         'def_hard_attack': def_hard_attack,

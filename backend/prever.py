@@ -54,7 +54,8 @@ if __name__ == "__main__":
     # da tabela da célula 8: o resultado aqui deve ser igual ao que aparece lá.
     exemplo = {
         "atk_soft_attack": 176, "atk_hard_attack": 57, "atk_breakthrough": 75.35,
-        "atk_org": 23.85, "atk_armor": 6.69, "atk_hardness": 0.08, "atk_air_attack": 15.2, "atk_supply": 0.56,
+        "atk_org": 23.85, "atk_armor": 6.69, "atk_hardness": 0.08, "atk_air_attack": 15.2,
+        "atk_supply": 0.56, "atk_planning": 0.20,
         "def_defense": 110, "def_soft_attack": 86, "def_hard_attack": 191,
         "def_org": 13.75, "def_piercing": 45.6, "def_entrenchment": 12, "def_supply": 0.93,
         "terrain_mod": 0.75, "fort_level": 0, "cas_support": 0, "def_cas_support": 1,

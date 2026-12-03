@@ -62,6 +62,7 @@ RIOS_INFO = {
 # Textos para o site (o que não vem do jogo)
 TEXTOS = {
     "infantaria": ("Infantaria", "Barata e resistente. É a principal fonte de organização da divisão."),
+    "motorizada": ("Infantaria Motorizada", "Infantaria sobre caminhões: mesma organização (60), mais breakthrough (5.0) e hardness (10%), ideal para acompanhar blindados."),
     "alpinistas": ("Alpinistas", "Força especial com alta organização e bônus de ataque em colinas (+20%) e montanhas (+35%)."),
     "fuzileiros": ("Fuzileiros", "Força especial com alta organização e bônus de ataque em pântanos (+30%) e travessia de rios (+30%)."),
     "artilharia": ("Artilharia", "Muito dano contra infantaria e +10% contra fortes, mas não tem organização própria."),
@@ -71,7 +72,9 @@ TEXTOS = {
     "tanque_pesado": ("Tanque Pesado", "Blindagem altíssima, ótimo breakthrough e +10% contra fortes, mas caro e penalizado em terrenos difíceis."),
     "engenharia": ("Companhia de Engenharia", "Suporte (largura 0) que adiciona defesa, organização razoável e +10% de ataque contra fortes para a divisão."),
     "artilharia_suporte": ("Companhia de Artilharia", "Suporte (largura 0) barato que adiciona bom soft attack sem ocupar espaço na grade de combate."),
-    "antiaerea_suporte": ("Companhia Antiaérea", "Suporte (largura 0) que oferece piercing elevado (25) e defesa contra ataques aéreos."),
+    "antiaerea_suporte": ("Companhia Antiaérea", "Suporte (largura 0) que oferece piercing (25) e reduz até 75% do impacto do CAS inimigo."),
+    "antitanque_suporte": ("Companhia Antitanque", "Suporte (largura 0) com altíssimo piercing (51) e hard attack contra divisões blindadas."),
+    "reconhecimento": ("Companhia de Reconhecimento", "Suporte (largura 0) barato com boa organização (20) e defesa adicional."),
 }
 
 STATS = ["largura", "soft_attack", "hard_attack", "defense", "breakthrough", "org", "armor", "piercing", "hardness", "air_attack", "custo_ic"]

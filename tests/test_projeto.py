@@ -15,16 +15,16 @@ from backend.batalhoes import (
     stats_divisao,
     terreno_efetivo,
 )
-from backend.otimizador import otimizar_divisao
+from backend.otimizador import otimizar_divisao, simular_divisao
 from backend.prever import prever, prever_lote
 from dataset.Combate import simular_batalha
 
 
 class TestBatalhoes(unittest.TestCase):
     def test_carregamento_unidades(self):
-        self.assertEqual(len(BATALHOES_COMBATE), 8)
-        self.assertEqual(len(COMPANHIAS_SUPORTE), 3)
-        self.assertEqual(len(BATALHOES), 11)
+        self.assertEqual(len(BATALHOES_COMBATE), 9)
+        self.assertEqual(len(COMPANHIAS_SUPORTE), 5)
+        self.assertEqual(len(BATALHOES), 14)
 
     def test_regras_stats_divisao_com_suporte(self):
         comp_sem_sup = {"infantaria": 6, "tanque_pesado": 4}
@@ -77,11 +77,18 @@ class TestCombateEPrevisao(unittest.TestCase):
     def setUp(self):
         self.cenario = {
             "atk_soft_attack": 176.0, "atk_hard_attack": 57.0, "atk_breakthrough": 75.35,
-            "atk_org": 40.0, "atk_armor": 35.0, "atk_hardness": 0.45, "atk_air_attack": 0.0, "atk_supply": 0.9,
+            "atk_org": 40.0, "atk_armor": 35.0, "atk_hardness": 0.45, "atk_air_attack": 0.0,
+            "atk_supply": 0.9, "atk_planning": 0.0,
             "def_defense": 180.0, "def_soft_attack": 90.0, "def_hard_attack": 15.0,
             "def_org": 50.0, "def_piercing": 10.0, "def_entrenchment": 12, "def_supply": 0.9,
             "terrain_mod": 0.9, "fort_level": 0, "cas_support": 1, "def_cas_support": 0,
         }
+
+    def test_planejamento_aumenta_ataque_e_breakthrough(self):
+        sem_plano = simular_batalha(**self.cenario)
+        com_plano = simular_batalha(**{**self.cenario, "atk_planning": 0.30})
+        self.assertAlmostEqual(com_plano["atk_efetivo"], sem_plano["atk_efetivo"] * 1.30, places=4)
+        self.assertAlmostEqual(com_plano["atk_resistencia"], sem_plano["atk_resistencia"] * 1.30, places=4)
 
     def test_simular_batalha_bonus_blindagem(self):
         res = simular_batalha(**self.cenario)
@@ -187,6 +194,39 @@ class TestOtimizadorEAPI(unittest.TestCase):
 
         self.assertGreater(res_inimigo_cercado["recomendada"]["chance_vitoria"], res_normal["recomendada"]["chance_vitoria"])
         self.assertLess(res_aliado_sem_sup["recomendada"]["chance_vitoria"], res_normal["recomendada"]["chance_vitoria"])
+
+    def test_flanqueamento_orcamento_e_simulador_manual(self):
+        # Flanqueamento por 3 direções reduz forte 4 para forte efetivo 2
+        res_flank = otimizar_divisao(
+            terreno="planicie", fort_level=4, direcoes_ataque=3, atk_planning=0.30,
+            largura_combate=30, orcamento_ic=1000, inimigo="infantaria_artilharia",
+        )
+        self.assertEqual(res_flank["parametros"]["fort_efetivo"], 2)
+        self.assertLessEqual(res_flank["recomendada"]["status"]["custo_ic"], 1000)
+
+        # Simulador manual 1x1 via função e via API
+        sim = simular_divisao(
+            composicao={"motorizada": 8, "tanque_medio": 6, "engenharia": 1, "reconhecimento": 1},
+            terreno="planicie", atk_planning=0.30, inimigo="infantaria_artilharia",
+        )
+        self.assertIn(sim["resultado"]["classe_prevista"], (0, 1))
+        self.assertIn(sim["resultado"]["resultado"], ("Vitória", "Derrota"))
+        self.assertEqual(sim["resultado"]["status"]["largura"], 28)
+
+        client = TestClient(app)
+        r_sim = client.post(
+            "/api/simular",
+            json={
+                "composicao": {"infantaria": 7, "artilharia": 2, "engenharia": 1},
+                "terreno": "planicie",
+                "atk_planning": 0.20,
+                "direcoes_ataque": 2,
+                "fort_level": 2,
+                "inimigo": "infantaria_entrincheirada",
+            },
+        )
+        self.assertEqual(r_sim.status_code, 200)
+        self.assertIn("resultado", r_sim.json())
 
     def test_api_endpoints(self):
         client = TestClient(app)

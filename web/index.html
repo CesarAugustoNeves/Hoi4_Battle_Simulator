@@ -3,21 +3,49 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>HOI4 Division Optimizer</title>
+    <title>HOI4 Division Optimizer &amp; Battle Simulator</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="container">
         <header>
             <h1>HOI4 Division Optimizer</h1>
-            <p>IA e Otimização Estratégica para Hearts of Iron IV</p>
+            <p>IA (XGBoost), Otimização Estratégica e Simulador de Batalhas para Hearts of Iron IV</p>
+
+            <!-- Alternador Principal: Otimizador vs Simulador Manual 1x1 -->
+            <div class="mode-switch">
+                <button type="button" class="mode-btn active" data-app-mode="otimizador" onclick="trocarModoApp('otimizador')">
+                    🤖 Otimizador de Divisão (IA)
+                </button>
+                <button type="button" class="mode-btn" data-app-mode="simulador" onclick="trocarModoApp('simulador')">
+                    ⚔️ Simular Minha Divisão (1×1)
+                </button>
+            </div>
         </header>
 
         <main class="dashboard">
             <!-- Painel de Inputs -->
             <section class="panel input-panel">
-                <h2>Parâmetros de Combate</h2>
+                <h2 id="input-panel-title">Parâmetros de Combate</h2>
                 <form id="optimizer-form">
+
+                    <!-- Construtor Manual de Divisão (visível apenas no modo Simulador 1x1) -->
+                    <div id="manual-builder" class="manual-builder hidden">
+                        <div class="builder-header">
+                            <label style="margin: 0;">Montar Divisão Atacante</label>
+                            <span class="builder-counter" id="manual-counter">Largura: 20/40 • 9/25</span>
+                        </div>
+                        <span class="field-help">Monte seus batalhões de combate e companhias de suporte para testar contra o inimigo</span>
+
+                        <div class="unit-counter-grid" id="manual-combat-inputs">
+                            <!-- Gerado via JS -->
+                        </div>
+
+                        <div class="support-checks-title">Companhias de Suporte (máx. 5, largura 0)</div>
+                        <div class="support-checks-grid" id="manual-support-inputs">
+                            <!-- Gerado via JS -->
+                        </div>
+                    </div>
 
                     <!-- Seletor Visual de Terrenos (Todos os 8 terrenos terrestres oficiais do HOI4) -->
                     <div class="form-group">
@@ -69,20 +97,30 @@
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label for="rio">Travessia de Rio</label>
-                        <span class="field-help">Penalidade de ataque ao cruzar rios (Fuzileiros somam +30% na travessia)</span>
-                        <select id="rio" name="rio">
-                            <option value="nenhum" selected>Sem Travessia de Rio (0%)</option>
-                            <option value="pequeno">Rio Pequeno (-30% Ataque Base)</option>
-                            <option value="grande">Rio Grande (-60% Ataque Base)</option>
-                        </select>
+                    <div class="form-row-2">
+                        <div class="form-group">
+                            <label for="rio">Travessia de Rio</label>
+                            <select id="rio" name="rio">
+                                <option value="nenhum" selected>Sem Rio (0%)</option>
+                                <option value="pequeno">Rio Pequeno (-30%)</option>
+                                <option value="grande">Rio Grande (-60%)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="direcoes_ataque">Direções de Ataque</label>
+                            <select id="direcoes_ataque" name="direcoes_ataque" onchange="atualizarLimiteForte()">
+                                <option value="1" selected>1 Direção (Frontal)</option>
+                                <option value="2">2 Direções (-1 Forte)</option>
+                                <option value="3">3 Direções (-2 Fortes)</option>
+                                <option value="4">4 Direções (-3 Fortes)</option>
+                            </select>
+                        </div>
                     </div>
 
                     <div class="form-group">
                         <label for="inimigo">Inimigo Alvo (Defensor)</label>
-                        <span class="field-help">Perfil defensivo contra o qual a divisão será otimizada</span>
-                        <select id="inimigo" name="inimigo">
+                        <select id="inimigo" name="inimigo" onchange="atualizarEntrincheiramentoPadrao()">
                             <option value="infantaria_artilharia" selected>Infantaria + Artilharia (7/2)</option>
                             <option value="infantaria_entrincheirada">Infantaria Entrincheirada</option>
                             <option value="defesa_antitanque">Defesa Antitanque</option>
@@ -94,24 +132,66 @@
                     <div class="form-group">
                         <label for="fort_level">Nível de Fortificação</label>
                         <span class="field-help" id="fort-help">Limite natural em Planície: até nível 5 (sem upgrades de tecnologia)</span>
-                        <input type="number" id="fort_level" name="fort_level" min="0" max="5" value="0">
-                        <div class="checkbox-group" style="margin-top: 8px;">
+                        <input type="number" id="fort_level" name="fort_level" min="0" max="5" value="0" oninput="atualizarLimiteForte()">
+                        <div class="checkbox-group" style="margin-top: 6px;">
                             <input type="checkbox" id="permitir_fortes_avancados" name="permitir_fortes_avancados" onchange="atualizarLimiteForte()">
-                            <label for="permitir_fortes_avancados" style="margin-bottom: 0; font-size: 0.85rem; color: var(--text-muted);">Permitir fortificações avançadas / históricas (até nível 10)</label>
+                            <label for="permitir_fortes_avancados" style="margin-bottom: 0; font-size: 0.82rem; color: var(--text-muted);">Permitir fortificações avançadas / históricas (até nível 10)</label>
+                        </div>
+                    </div>
+
+                    <!-- Barra de Planejamento de Ataque + Entrincheiramento Inimigo -->
+                    <div class="form-group">
+                        <div class="supply-card">
+                            <div class="supply-header">
+                                <span class="supply-role">Barra de Planejamento (Atacante)</span>
+                                <span class="supply-badge planning-badge" id="planning-label">+0% • Sem Plano</span>
+                            </div>
+                            <input type="range" id="atk_planning" name="atk_planning" min="0" max="30" step="5" value="0" oninput="atualizarPlanejamento(this.value)">
+                            <div class="supply-presets" style="grid-template-columns: repeat(3, 1fr);">
+                                <button type="button" class="preset-btn active" onclick="definirPlanejamento(0)">0%</button>
+                                <button type="button" class="preset-btn" onclick="definirPlanejamento(15)">+15%</button>
+                                <button type="button" class="preset-btn" onclick="definirPlanejamento(30)">+30% (Máx)</button>
+                            </div>
                         </div>
                     </div>
 
                     <div class="form-group">
-                        <label for="combat_width">Largura de Combate (Width)</label>
-                        <span class="field-help">Entre 6 e 40 (limite físico usado no treinamento do modelo)</span>
-                        <input type="number" id="combat_width" name="combat_width" min="6" max="40" value="30">
+                        <div class="supply-card">
+                            <div class="supply-header">
+                                <span class="supply-role">Entrincheiramento Inimigo</span>
+                                <span class="supply-badge supply-med" id="entrenchment-label">12 (+24% Defesa)</span>
+                            </div>
+                            <input type="range" id="def_entrenchment" name="def_entrenchment" min="0" max="25" step="1" value="12" oninput="atualizarEntrincheiramento(this.value)">
+                            <div class="supply-presets">
+                                <button type="button" class="preset-btn" onclick="definirEntrincheiramento(0)">0</button>
+                                <button type="button" class="preset-btn" onclick="definirEntrincheiramento(8)">8</button>
+                                <button type="button" class="preset-btn active" onclick="definirEntrincheiramento(12)">12</button>
+                                <button type="button" class="preset-btn" onclick="definirEntrincheiramento(25)">25</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Opções específicas do Otimizador (Largura + Orçamento IC) -->
+                    <div id="optimizer-only-controls" class="form-row-2">
+                        <div class="form-group">
+                            <label for="combat_width">Largura (6–40)</label>
+                            <input type="number" id="combat_width" name="combat_width" min="6" max="40" value="30">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="orcamento_ic">Orçamento (IC)</label>
+                            <select id="orcamento_ic" name="orcamento_ic">
+                                <option value="" selected>Sem limite</option>
+                                <option value="1000">Econômico (≤ 1.000 IC)</option>
+                                <option value="2000">Intermediário (≤ 2.000 IC)</option>
+                                <option value="3500">Alto (≤ 3.500 IC)</option>
+                            </select>
+                        </div>
                     </div>
 
                     <!-- Controle de Suprimento estilo HOI4 (Atacante e Defensor) -->
                     <div class="form-group supply-section">
                         <label>Logística e Suprimento</label>
-                        <span class="field-help">Eficiência de suprimento em combate (30% = Cercado / Crítico, 100% = Total)</span>
-
                         <div class="supply-grid">
                             <div class="supply-card">
                                 <div class="supply-header">
@@ -145,12 +225,12 @@
 
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="cas_support" name="cas_support" value="1">
-                        <label for="cas_support">Suporte Aéreo Aliado (CAS Aliado)</label>
+                        <label for="cas_support" style="margin-bottom: 0;">Suporte Aéreo Aliado (CAS Aliado)</label>
                     </div>
 
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="def_cas_support" name="def_cas_support" value="1">
-                        <label for="def_cas_support">Suporte Aéreo Inimigo (CAS Inimigo)</label>
+                        <label for="def_cas_support" style="margin-bottom: 0;">Suporte Aéreo Inimigo (CAS Inimigo)</label>
                     </div>
 
                     <button type="submit" id="btn-otimizar" class="btn-primary">Gerar Template Ideal</button>
@@ -159,19 +239,19 @@
 
             <!-- Painel de Resultados -->
             <section class="panel result-panel">
-                <h2>Composição Recomendada</h2>
+                <h2 id="result-panel-title">Composição Recomendada</h2>
 
                 <div id="empty-state" class="empty-state">
                     Configure o terreno, o inimigo alvo e os parâmetros à esquerda e clique em <strong>Gerar Template Ideal</strong> para consultar o modelo XGBoost.
                 </div>
 
-                <div id="loading" class="loading-box hidden">Processando centenas de composições no modelo XGBoost...</div>
+                <div id="loading" class="loading-box hidden">Processando composições no modelo XGBoost...</div>
 
                 <div id="error-box" class="error-box hidden"></div>
 
                 <div id="results" class="hidden">
-                    <!-- Alternador entre Mais Eficaz e Melhor Custo-Benefício -->
-                    <div class="result-tabs">
+                    <!-- Alternador entre Mais Eficaz e Melhor Custo-Benefício (apenas no modo Otimizador) -->
+                    <div id="result-tabs" class="result-tabs">
                         <button type="button" class="tab-btn active" data-modo="recomendada" onclick="trocarModoResultado('recomendada')">
                             Mais Eficaz
                         </button>
@@ -204,17 +284,9 @@
                         </div>
 
                         <div class="designer-body">
-                            <!-- Coluna de Companhias de Suporte (Até 5 slots) -->
-                            <div class="support-column" id="support-slots">
-                                <!-- Injetado via JS -->
-                            </div>
-
+                            <div class="support-column" id="support-slots"></div>
                             <div class="designer-divider"></div>
-
-                            <!-- Grade de Regimentos de Combate (5 Colunas x 5 Linhas) -->
-                            <div class="combat-grid" id="combat-slots">
-                                <!-- Injetado via JS -->
-                            </div>
+                            <div class="combat-grid" id="combat-slots"></div>
                         </div>
                     </div>
 
@@ -255,6 +327,7 @@
             </section>
         </main>
     </div>
+
     <!-- Tooltip flutuante de detalhes do terreno (estilo HOI4) -->
     <div id="terrain-tooltip" class="terrain-tooltip hidden" role="tooltip"></div>
 

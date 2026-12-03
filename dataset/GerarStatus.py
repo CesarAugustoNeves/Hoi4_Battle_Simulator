@@ -32,12 +32,13 @@ pasta_modulos = os.path.join(pasta_equipamentos, "modules")
 BATALHOES = {
     # Regimentos de combate (vão na grade 5x5)
     "infantaria": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "infantry", "equipamento": "infantry_equipment_1"},
+    "motorizada": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "motorized", "equipamento": "infantry_equipment_1", "equipamento_extra": "motorized_equipment_1"},
     "alpinistas": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "mountaineers", "equipamento": "infantry_equipment_1"},
     "fuzileiros": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "marine", "equipamento": "infantry_equipment_1"},
     "artilharia": {"tipo": "combate", "arquivo": "artillery_brigade.txt", "sub_unit": "artillery_brigade", "equipamento": "artillery_equipment_1"},
     "antitanque": {"tipo": "combate", "arquivo": "anti_tank_brigade.txt", "sub_unit": "anti_tank_brigade", "equipamento": "anti_tank_equipment_1"},
     # Tanques não têm equipamento pronto: cada país monta o seu no designer.
-    # Usamos os chassis iniciais (1934/1936) com módulos padrão do início do jogo.
+    # Usamos os chassis iniciais (1934/1936/1938) com módulos padrão do jogo.
     "tanque_leve": {
         "tipo": "combate",
         "arquivo": "light_armor.txt", "sub_unit": "light_armor", "equipamento": "light_tank_chassis_1",
@@ -60,6 +61,8 @@ BATALHOES = {
     "engenharia": {"tipo": "suporte", "arquivo": "engineer.txt", "sub_unit": "engineer", "equipamento": "infantry_equipment_1"},
     "artilharia_suporte": {"tipo": "suporte", "arquivo": "artillery.txt", "sub_unit": "artillery", "equipamento": "artillery_equipment_1"},
     "antiaerea_suporte": {"tipo": "suporte", "arquivo": "anti-air.txt", "sub_unit": "anti_air", "equipamento": "anti_air_equipment_1"},
+    "antitanque_suporte": {"tipo": "suporte", "arquivo": "anti_tank.txt", "sub_unit": "anti_tank", "equipamento": "anti_tank_equipment_1"},
+    "reconhecimento": {"tipo": "suporte", "arquivo": "recon.txt", "sub_unit": "recon", "equipamento": "infantry_equipment_1"},
 }
 
 # Stats de equipamento que o projeto usa (nome no jogo -> nome no projeto)
@@ -203,6 +206,11 @@ def gerar_tabela():
         sub_unit = para_dict(ler_arquivo(os.path.join(pasta_unidades, info["arquivo"])))["sub_units"][info["sub_unit"]]
 
         stats = stats_do_equipamento(info["equipamento"], equipamentos)
+        if "equipamento_extra" in info:
+            extra_stats = stats_do_equipamento(info["equipamento_extra"], equipamentos)
+            for chave in STATS:
+                if chave != "build_cost_ic":
+                    stats[chave] += extra_stats[chave]
         if "modulos" in info:
             stats = aplicar_modulos(stats, info["modulos"], modulos)
 

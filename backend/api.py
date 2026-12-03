@@ -1,31 +1,39 @@
 """
 API FastAPI do HOI4 Division Optimizer.
 
-Expõe o otimizador e a previsão do modelo XGBoost via HTTP e serve o front-end
-em web/ na mesma porta para facilitar o uso local.
+Expõe o otimizador, o simulador manual (1x1) e a previsão direta do modelo XGBoost
+via HTTP e serve o front-end em web/ na mesma porta.
 
 Uso (na raiz do projeto):
-    uvicorn backend.api:app --reload
+    python -m uvicorn backend.api:app --reload
 """
 
 from pathlib import Path
-from typing import Literal
+from typing import Dict, Literal, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from backend.batalhoes import BATALHOES, LARGURA_MAXIMA, MAX_BATALHOES, MAX_SUPORTE, RIOS_INFO, TERRENOS, TERRENOS_INFO
-from backend.otimizador import INIMIGOS_PADRAO, otimizar_divisao
+from backend.batalhoes import (
+    BATALHOES,
+    LARGURA_MAXIMA,
+    MAX_BATALHOES,
+    MAX_SUPORTE,
+    RIOS_INFO,
+    TERRENOS,
+    TERRENOS_INFO,
+)
+from backend.otimizador import INIMIGOS_PADRAO, otimizar_divisao, simular_divisao
 from backend.prever import prever
 
 PASTA_WEB = Path(__file__).resolve().parent.parent / "web"
 
 app = FastAPI(
     title="HOI4 Division Optimizer API",
-    description="API de otimização de templates de divisão do Hearts of Iron IV usando XGBoost.",
-    version="2.0.0",
+    description="API de otimização e simulação de divisões do Hearts of Iron IV usando XGBoost.",
+    version="3.0.0",
 )
 
 app.add_middleware(
@@ -35,33 +43,46 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+TerrenoLiteral = Literal[
+    "planicie", "deserto", "floresta", "colina", "urbano", "selva", "pantano", "montanha"
+]
+RioLiteral = Literal["nenhum", "pequeno", "grande"]
+InimigoLiteral = Literal[
+    "infantaria_entrincheirada", "infantaria_artilharia", "defesa_antitanque", "blindada", "misto"
+]
+
 
 class OtimizacaoRequest(BaseModel):
-    terreno: Literal[
-        "planicie",
-        "deserto",
-        "floresta",
-        "colina",
-        "urbano",
-        "selva",
-        "pantano",
-        "montanha",
-    ] = "planicie"
-    rio: Literal["nenhum", "pequeno", "grande"] = "nenhum"
+    terreno: TerrenoLiteral = "planicie"
+    rio: RioLiteral = "nenhum"
     fort_level: int = Field(default=0, ge=0, le=10)
     permitir_fortes_avancados: bool = False
+    direcoes_ataque: int = Field(default=1, ge=1, le=4)
     combat_width: int = Field(default=30, ge=6, le=LARGURA_MAXIMA)
     cas_support: int = Field(default=0, ge=0, le=1)
     def_cas_support: int = Field(default=0, ge=0, le=1)
     atk_supply: float = Field(default=1.0, ge=0.3, le=1.0)
     def_supply: float = Field(default=1.0, ge=0.3, le=1.0)
-    inimigo: Literal[
-        "infantaria_entrincheirada",
-        "infantaria_artilharia",
-        "defesa_antitanque",
-        "blindada",
-        "misto",
-    ] = "infantaria_artilharia"
+    atk_planning: float = Field(default=0.0, ge=0.0, le=0.30)
+    def_entrenchment: Optional[int] = Field(default=None, ge=0, le=25)
+    orcamento_ic: Optional[int] = Field(default=None, ge=200, le=20000)
+    inimigo: InimigoLiteral = "infantaria_artilharia"
+
+
+class SimulacaoManualRequest(BaseModel):
+    composicao: Dict[str, int]
+    terreno: TerrenoLiteral = "planicie"
+    rio: RioLiteral = "nenhum"
+    fort_level: int = Field(default=0, ge=0, le=10)
+    permitir_fortes_avancados: bool = False
+    direcoes_ataque: int = Field(default=1, ge=1, le=4)
+    cas_support: int = Field(default=0, ge=0, le=1)
+    def_cas_support: int = Field(default=0, ge=0, le=1)
+    atk_supply: float = Field(default=1.0, ge=0.3, le=1.0)
+    def_supply: float = Field(default=1.0, ge=0.3, le=1.0)
+    atk_planning: float = Field(default=0.0, ge=0.0, le=0.30)
+    def_entrenchment: Optional[int] = Field(default=None, ge=0, le=25)
+    inimigo: InimigoLiteral = "infantaria_artilharia"
 
 
 class CenarioRequest(BaseModel):
@@ -73,6 +94,7 @@ class CenarioRequest(BaseModel):
     atk_hardness: float
     atk_air_attack: float = 0.0
     atk_supply: float = Field(ge=0.0, le=1.0)
+    atk_planning: float = Field(default=0.0, ge=0.0, le=0.30)
     def_defense: float
     def_soft_attack: float
     def_hard_attack: float
@@ -94,12 +116,17 @@ def saude():
 @app.get("/api/opcoes")
 def opcoes():
     inimigos = {
-        chave: {"nome": dados["nome"], "descricao": dados["descricao"]}
+        chave: {
+            "nome": dados["nome"],
+            "descricao": dados["descricao"],
+            "entrenchment": dados["entrenchment"],
+        }
         for chave, dados in INIMIGOS_PADRAO.items()
     }
     inimigos["misto"] = {
         "nome": "Inimigo Misto (Geral)",
         "descricao": "Otimiza considerando a média contra todos os perfis defensivos.",
+        "entrenchment": 12,
     }
     return {
         "limites": {
@@ -107,6 +134,7 @@ def opcoes():
             "largura_maxima": LARGURA_MAXIMA,
             "max_batalhoes": MAX_BATALHOES,
             "max_suporte": MAX_SUPORTE,
+            "max_planning": 0.30,
         },
         "terrenos": TERRENOS,
         "terrenos_info": TERRENOS_INFO,
@@ -124,11 +152,37 @@ def api_otimizar(req: OtimizacaoRequest):
             rio=req.rio,
             fort_level=req.fort_level,
             permitir_fortes_avancados=req.permitir_fortes_avancados,
+            direcoes_ataque=req.direcoes_ataque,
             largura_combate=req.combat_width,
             cas_support=req.cas_support,
             def_cas_support=req.def_cas_support,
             atk_supply=req.atk_supply,
             def_supply=req.def_supply,
+            atk_planning=req.atk_planning,
+            def_entrenchment=req.def_entrenchment,
+            orcamento_ic=req.orcamento_ic,
+            inimigo=req.inimigo,
+        )
+    except ValueError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+
+@app.post("/api/simular")
+def api_simular(req: SimulacaoManualRequest):
+    try:
+        return simular_divisao(
+            composicao=req.composicao,
+            terreno=req.terreno,
+            rio=req.rio,
+            fort_level=req.fort_level,
+            permitir_fortes_avancados=req.permitir_fortes_avancados,
+            direcoes_ataque=req.direcoes_ataque,
+            cas_support=req.cas_support,
+            def_cas_support=req.def_cas_support,
+            atk_supply=req.atk_supply,
+            def_supply=req.def_supply,
+            atk_planning=req.atk_planning,
+            def_entrenchment=req.def_entrenchment,
             inimigo=req.inimigo,
         )
     except ValueError as err:
@@ -138,7 +192,13 @@ def api_otimizar(req: OtimizacaoRequest):
 @app.post("/api/prever")
 def api_prever(req: CenarioRequest):
     chance = prever(req.model_dump())
-    return {"chance_vitoria": round(chance * 100, 2), "probabilidade": chance}
+    classe = 1 if chance >= 0.5 else 0
+    return {
+        "classe_prevista": classe,
+        "resultado": "Vitória" if classe == 1 else "Derrota",
+        "chance_vitoria": round(chance * 100, 2),
+        "probabilidade": chance,
+    }
 
 
 # Monta o front-end estático por último para não sobrescrever as rotas /api/*

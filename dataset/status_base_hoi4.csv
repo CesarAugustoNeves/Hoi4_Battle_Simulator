@@ -1,5 +1,6 @@
 batalhao,tipo,sub_unit_jogo,equipamento_jogo,largura,org,soft_attack,hard_attack,defense,breakthrough,armor,piercing,hardness,air_attack,custo_ic,ataque_planicie,ataque_deserto,ataque_floresta,ataque_colina,ataque_urbano,ataque_selva,ataque_pantano,ataque_montanha,ataque_forte,ataque_rio
 infantaria,combate,infantry,infantry_equipment_1,2,60,6.0,1.0,22.0,3.0,0.0,4.0,0.0,0.0,50.0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+motorizada,combate,motorized,infantry_equipment_1,2,60,6.0,1.0,22.0,5.0,0.0,4.0,0.1,0.0,137.5,0,0,-0.1,0.0,-0.1,-0.2,-0.1,-0.05,0.0,-0.1
 alpinistas,combate,mountaineers,infantry_equipment_1,2,70,6.0,1.0,22.0,3.9,0.0,4.0,0.0,0.0,70.0,0,0,0.0,0.2,0.0,0.0,0.0,0.35,0.0,0.0
 fuzileiros,combate,marine,infantry_equipment_1,2,70,6.0,1.0,22.0,3.9,0.0,4.0,0.0,0.0,75.0,0,0,0.0,0.0,0.0,0.0,0.3,0.0,0.0,0.3
 artilharia,combate,artillery_brigade,artillery_equipment_1,3,0,26.0,2.0,11.0,10.0,0.0,5.0,0.0,0.0,84.0,0,0,-0.2,0.0,0.0,-0.25,-0.2,0.0,0.1,-0.2
@@ -10,3 +11,5 @@ tanque_pesado,combate,heavy_armor,heavy_tank_chassis_1,2,10,10.0,6.0,2.0,23.0,55
 engenharia,suporte,engineer,infantry_equipment_1,0,20,3.0,1.0,24.2,4.5,0.0,4.0,0.0,0.0,125.0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.1,0.0
 artilharia_suporte,suporte,artillery,artillery_equipment_1,0,0,13.0,1.0,5.5,5.0,0.0,5.0,0.0,0.0,42.0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
 antiaerea_suporte,suporte,anti_air,anti_air_equipment_1,0,0,1.8,4.2,2.4,0.6,0.0,25.0,0.0,15.2,96.0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+antitanque_suporte,suporte,anti_tank,anti_tank_equipment_1,0,0,2.4,10.0,2.4,0.0,0.0,51.0,0.1,0.0,96.0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0
+reconhecimento,suporte,recon,infantry_equipment_1,0,20,0.6,0.1,11.0,1.5,0.0,4.0,0.0,0.0,60.0,0,0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0

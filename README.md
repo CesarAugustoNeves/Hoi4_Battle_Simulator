@@ -39,15 +39,16 @@ Hoi4_Battle_Simulator/
 
 ---
 
-## Unidades Modeladas (Equipamento 1936 extraído do jogo)
+## Unidades e Mecânicas Modeladas (Dados Oficiais do HOI4)
 
-* **Batalhões de Combate (grade 5×5, largura máxima 40):**
-  `Infantaria`, `Alpinistas` (+20% Colina, +35% Montanha), `Fuzileiros` (+30% Pântano), `Artilharia` (+10% Forte), `Antitanque` (+10% Forte, alto piercing), `Tanque Leve`, `Tanque Médio` e `Tanque Pesado` (+10% Forte, alta blindagem).
-* **Companhias de Suporte (coluna de 5 slots, largura 0, máx. 1 de cada):**
-  `Companhia de Engenharia` (+10% ataque a fortes para a divisão), `Companhia de Artilharia` e `Companhia Antiaérea` (reduz até 75% do impacto do CAS inimigo).
+* **Batalhões de Combate (9 unidades, grade 5×5, largura máxima 40):**
+  `Infantaria`, `Infantaria Motorizada`, `Alpinistas` (+20% Colina, +35% Montanha), `Fuzileiros` (+30% Pântano e Rios), `Artilharia` (+10% Forte), `Antitanque` (+10% Forte, alto piercing), `Tanque Leve`, `Tanque Médio` e `Tanque Pesado` (+10% Forte, alta blindagem).
+* **Companhias de Suporte (5 unidades, largura 0, máx. 1 de cada):**
+  `Engenharia` (+10% ataque a fortes), `Artilharia de Suporte`, `Antiaérea de Suporte` (reduz até 75% do CAS inimigo), `Antitanque de Suporte` (piercing 51) e `Reconhecimento`.
 * **Todos os 8 Terrenos Terrestres Oficiais (`common/terrain/00_terrain.txt`):**
-  `Planície` (0%), `Deserto` (0%, atrito 15%), `Floresta` (-15%), `Colina` (-25%), `Urbano` (-30%), `Selva` (-30%, atrito 20%), `Pântano` (-40%, atrito 35%) e `Montanha` (-50%, atrito 30%), com cálculo aditivo oficial de bônus/penalidades por batalhão.
-* **Features de Terreno:** `Fortificações` (nível 0 a 10), `Rio Pequeno` (-30% base) e `Rio Grande` (-60% base, direto de `00_defines.lua`, com +30% dos Fuzileiros e penalidades extras para artilharia/blindados).
+  `Planície` (0%, máx. forte 5), `Deserto` (0%, atrito 15%, máx. forte 4), `Floresta` (-15%, máx. forte 4), `Colina` (-25%, máx. forte 5), `Urbano` (-30%, máx. forte 5), `Selva` (-30%, atrito 20%, máx. forte 3), `Pântano` (-40%, atrito 35%, máx. forte 3) e `Montanha` (-50%, atrito 30%, máx. forte 4).
+* **Mecânicas de Combate (`00_defines.lua`):**
+  `Fortificações` (limite natural por terreno + opção avançada até 10), `Múltiplas Direções de Ataque` (-1 forte efetivo por direção extra), `Rio Pequeno` (-30%) e `Rio Grande` (-60%), `Barra de Planejamento` (0% a +30% ataque e breakthrough), `Entrincheiramento Inimigo` (0–25), `CAS Aliado e Inimigo`, `Logística/Suprimento` (30%–100%), `Orçamento Industrial (IC)` e **Simulador Manual (1×1)**.
 
 ---
 
