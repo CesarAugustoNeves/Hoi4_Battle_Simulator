@@ -9,7 +9,7 @@ Sistema de apoio à decisão e otimização de templates de divisão para **Hear
 ```text
 Hoi4_Battle_Simulator/
 ├── dataset/
-│   ├── GerarStatus.py              # Extrai stats reais (1936) dos arquivos do HOI4
+│   ├── GerarStatus.py              # Extrai stats reais (Níveis I, II e III) dos arquivos do HOI4
 │   ├── status_base_hoi4.csv        # Tabela de batalhões de combate e companhias de suporte
 │   ├── Combate.py                  # Motor matemático de simulação de batalhas
 │   ├── Gerar_Dataset.py            # Gera 15.000 batalhas balanceadas para treino
@@ -21,7 +21,7 @@ Hoi4_Battle_Simulator/
 │   ├── KNN.ipynb / GridSearch_KNN.ipynb
 │   ├── random_forest.ipynb / GridSearch_RandomForest.ipynb
 │   ├── XGBClassifier.ipynb / GridSearch_XGBClassifier.ipynb
-│   └── modelo_xgb.joblib           # Modelo XGBoost treinado + ordem das 17 features
+│   └── modelo_xgb.joblib           # Modelo XGBoost treinado + ordem das 20 features
 ├── backend/
 │   ├── batalhoes.py                # Regras de cálculo de divisão, terreno efetivo e custo IC
 │   ├── prever.py                   # Inferência unitária e em lote (predict_proba)

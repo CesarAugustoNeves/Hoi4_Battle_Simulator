@@ -25,7 +25,7 @@ def sortear_divisao():
     """
     Sorteia uma divisão entre todas as que o site permite montar:
     pelo menos 1 batalhão de combate, no máximo 25 batalhões, largura até 40
-    e de 0 a 3 companhias de suporte (no máximo 1 de cada).
+    e de 0 a 5 companhias de suporte (no máximo 1 de cada).
 
     Combina dois modos para cobrir bem tanto divisões jogáveis quanto casos extremos:
       - 70% divisões com base de infantaria/forças especiais ou blindados (organização

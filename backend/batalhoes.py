@@ -3,7 +3,7 @@ Batalhões do HOI4 Division Optimizer.
 
 1. A TABELA: quanto cada tipo de batalhão contribui para os stats de uma divisão.
    Os stats vêm de dataset/status_base_hoi4.csv, extraídos dos arquivos do jogo pelo
-   dataset/GerarStatus.py (equipamento do início do jogo, 1936).
+   dataset/GerarStatus.py (equipamentos dos 3 níveis oficiais: 1936, 1939/40 e 1942/43).
 
 2. AS CONTAS: como uma divisão (ex.: 7 infantaria + 2 artilharia) vira os stats
    que o modelo entende. São usadas em dois lugares, sempre do mesmo jeito:

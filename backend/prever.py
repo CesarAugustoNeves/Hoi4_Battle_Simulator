@@ -2,7 +2,8 @@
 Função de previsão do HOI4 Division Optimizer.
 
 Carrega o modelo treinado no XGBClassifier.ipynb (modelo_xgb.joblib) e devolve
-a chance de vitória do atacante para UM cenário já com as 17 features.
+a chance de vitória do atacante para cenários com as 20 features do modelo
+(previsão unitária e em lote).
 """
 
 from pathlib import Path
@@ -17,13 +18,13 @@ CAMINHO_MODELO = PASTA_PROJETO / "desenvolvendo o modelo" / "modelo_xgb.joblib"
 # Carrega o modelo uma única vez, quando o arquivo é importado
 pacote = joblib.load(CAMINHO_MODELO)
 modelo = pacote["modelo"]
-FEATURES = pacote["features"]   # as 17 colunas, na ordem usada no treino
+FEATURES = pacote["features"]   # as 20 colunas, na ordem usada no treino
 INDICE_VITORIA = list(modelo.classes_).index(1)
 
 
 def prever(cenario):
     """
-    Recebe um dicionário com as 17 features de uma batalha e devolve a
+    Recebe um dicionário com as 20 features de uma batalha e devolve a
     probabilidade de vitória do atacante, entre 0 e 1.
     """
     return prever_lote([cenario])[0]
@@ -31,7 +32,7 @@ def prever(cenario):
 
 def prever_lote(cenarios):
     """
-    Recebe uma lista de cenários (dicionários com as 17 features) e devolve
+    Recebe uma lista de cenários (dicionários com as 20 features) e devolve
     uma lista com a probabilidade de vitória do atacante para cada um.
     Avaliar em lote é dezenas de vezes mais rápido do que chamar prever() em loop.
     """
@@ -50,8 +51,7 @@ def prever_lote(cenarios):
 
 # Teste rápido: roda só quando este arquivo é executado diretamente
 if __name__ == "__main__":
-    # Primeira batalha do conjunto de teste (dataset v2). No XGBClassifier.ipynb, é a linha 0
-    # da tabela da célula 8: o resultado aqui deve ser igual ao que aparece lá.
+    # Exemplo de cenário completo com as 20 features (incluindo antiaérea, CAS inimigo e planejamento)
     exemplo = {
         "atk_soft_attack": 176, "atk_hard_attack": 57, "atk_breakthrough": 75.35,
         "atk_org": 23.85, "atk_armor": 6.69, "atk_hardness": 0.08, "atk_air_attack": 15.2,
