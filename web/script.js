@@ -543,6 +543,8 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         def_supply: parseInt(document.getElementById('def_supply').value, 10) / 100,
         atk_planning: parseInt(document.getElementById('atk_planning').value, 10) / 100,
         def_entrenchment: parseInt(document.getElementById('def_entrenchment').value, 10),
+        atk_nivel: parseInt(document.getElementById('atk_nivel').value, 10),
+        def_nivel: parseInt(document.getElementById('def_nivel').value, 10),
     };
 
     const btn = document.getElementById('btn-otimizar');

@@ -77,45 +77,61 @@ TEXTOS = {
     "reconhecimento": ("Companhia de Reconhecimento", "Suporte (largura 0) barato com boa organização (20) e defesa adicional."),
 }
 
+NIVEIS_EQUIPAMENTO = {
+    1: "Nível I (1936)",
+    2: "Nível II (1939/40)",
+    3: "Nível III (1942/43)",
+}
+
 STATS = ["largura", "soft_attack", "hard_attack", "defense", "breakthrough", "org", "armor", "piercing", "hardness", "air_attack", "custo_ic"]
 
 
-def carregar_batalhoes():
-    """Junta os textos com os stats extraídos do jogo."""
-    tabela = pd.read_csv(CAMINHO_STATUS).set_index("batalhao")
-    batalhoes = {}
-    for chave, (nome, descricao) in TEXTOS.items():
-        linha = tabela.loc[chave]
-        batalhoes[chave] = {
-            "nome": nome,
-            "descricao": descricao,
-            "tipo": str(linha["tipo"]),
-        }
-        batalhoes[chave].update({stat: float(linha[stat]) for stat in STATS})
-        # penalidade/bônus de ataque deste batalhão em cada terreno (ex.: -0.2 = -20%), vinda do jogo
-        batalhoes[chave]["ataque_terreno"] = {t: float(linha[f"ataque_{t}"]) for t in TERRENOS}
-        batalhoes[chave]["ataque_forte"] = float(linha["ataque_forte"])
-        batalhoes[chave]["ataque_rio"] = float(linha["ataque_rio"])
-    return batalhoes
+def carregar_batalhoes_por_nivel():
+    """Carrega os stats extraídos do jogo agrupados por nível de equipamento (1, 2 e 3)."""
+    tabela = pd.read_csv(CAMINHO_STATUS)
+    por_nivel = {}
+    for nivel in NIVEIS_EQUIPAMENTO:
+        sub = tabela[tabela["nivel"] == nivel].set_index("batalhao")
+        batalhoes = {}
+        for chave, (nome, descricao) in TEXTOS.items():
+            linha = sub.loc[chave]
+            batalhoes[chave] = {
+                "nome": nome,
+                "descricao": descricao,
+                "tipo": str(linha["tipo"]),
+                "nivel": nivel,
+            }
+            batalhoes[chave].update({stat: float(linha[stat]) for stat in STATS})
+            batalhoes[chave]["ataque_terreno"] = {t: float(linha[f"ataque_{t}"]) for t in TERRENOS}
+            batalhoes[chave]["ataque_forte"] = float(linha["ataque_forte"])
+            batalhoes[chave]["ataque_rio"] = float(linha["ataque_rio"])
+        por_nivel[nivel] = batalhoes
+    return por_nivel
 
 
-BATALHOES = carregar_batalhoes()
+BATALHOES_POR_NIVEL = carregar_batalhoes_por_nivel()
+BATALHOES = BATALHOES_POR_NIVEL[1]
 BATALHOES_COMBATE = {k: v for k, v in BATALHOES.items() if v["tipo"] == "combate"}
 COMPANHIAS_SUPORTE = {k: v for k, v in BATALHOES.items() if v["tipo"] == "suporte"}
 
 
-def stats_divisao(composicao):
+def stats_divisao(composicao, nivel=1):
     """
     Calcula os stats de uma divisão a partir dos batalhões de combate e companhias de suporte.
     composicao: dicionário {tipo: quantidade}, ex.: {"infantaria": 7, "artilharia": 2, "engenharia": 1}
+    nivel: nível tecnológico de equipamento (1 = 1936, 2 = 1939/40, 3 = 1942/43).
 
     Regras (simplificação fiel das regras do jogo):
-      - ataques, defesa, breakthrough e custo_ic: SOMA de todas as unidades
+      - ataques, defesa, breakthrough, air_attack e custo_ic: SOMA de todas as unidades
       - organização: MÉDIA de todas as unidades (combate + suporte)
       - hardness: MÉDIA apenas dos batalhões de combate (suporte não dilui hardness no HOI4)
       - blindagem e piercing: 40% do MAIOR valor + 60% da MÉDIA
     """
-    unidades = [(BATALHOES[tipo], qtd) for tipo, qtd in composicao.items() if qtd > 0]
+    if nivel not in BATALHOES_POR_NIVEL:
+        raise ValueError(f"Nível de equipamento inválido: {nivel}. Use 1, 2 ou 3.")
+    tabela = BATALHOES_POR_NIVEL[nivel]
+
+    unidades = [(tabela[tipo], qtd) for tipo, qtd in composicao.items() if qtd > 0]
     combate = [(b, qtd) for b, qtd in unidades if b["tipo"] == "combate"]
     suporte = [(b, qtd) for b, qtd in unidades if b["tipo"] == "suporte"]
 

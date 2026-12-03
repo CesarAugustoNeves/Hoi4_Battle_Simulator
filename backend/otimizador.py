@@ -19,6 +19,7 @@ from backend.batalhoes import (
     MAX_BATALHOES,
     MAX_FORTE_AVANCADO,
     MAX_SUPORTE,
+    NIVEIS_EQUIPAMENTO,
     RIOS_INFO,
     TERRENOS,
     TERRENOS_INFO,
@@ -71,7 +72,7 @@ def _fort_efetivo(fort_level, direcoes_ataque):
     return max(1, int(fort_level) - (int(direcoes_ataque) - 1))
 
 
-def _stats_defensores(inimigo, def_supply=None, def_entrenchment=None):
+def _stats_defensores(inimigo, def_supply=None, def_entrenchment=None, def_nivel=1):
     """Retorna a lista de dicionários de stats de defensor para um perfil (ou todos no modo 'misto')."""
     if inimigo == "misto":
         chaves = list(INIMIGOS_PADRAO)
@@ -83,7 +84,7 @@ def _stats_defensores(inimigo, def_supply=None, def_entrenchment=None):
     defensores = []
     for chave in chaves:
         perfil = INIMIGOS_PADRAO[chave]
-        s = stats_divisao(perfil["composicao"])
+        s = stats_divisao(perfil["composicao"], nivel=def_nivel)
         supply_usado = perfil["supply"] if def_supply is None else round(float(def_supply), 2)
         entr_usado = perfil["entrenchment"] if def_entrenchment is None else int(def_entrenchment)
         defensores.append({
@@ -108,9 +109,10 @@ def _montar_cenario(
     atk_supply=1.0,
     atk_planning=0.0,
     rio="nenhum",
+    atk_nivel=1,
 ):
     """Converte uma composição de divisão + contexto de batalha nas 20 features do modelo."""
-    atk = stats_divisao(composicao)
+    atk = stats_divisao(composicao, nivel=atk_nivel)
     t_mod = terreno_efetivo(composicao, terreno, fort_level=fort_level_efetivo, rio=rio)
     return {
         "atk_soft_attack": round(atk["soft_attack"], 2),
@@ -237,6 +239,7 @@ def _avaliar_candidatas(
     atk_supply,
     atk_planning,
     rio="nenhum",
+    atk_nivel=1,
 ):
     """Avalia uma lista de composições em lote contra um ou mais defensores."""
     cenarios = []
@@ -245,7 +248,7 @@ def _avaliar_candidatas(
             cenarios.append(
                 _montar_cenario(
                     comp, df, terreno, fort_level_efetivo, cas_support,
-                    def_cas_support, atk_supply, atk_planning, rio=rio,
+                    def_cas_support, atk_supply, atk_planning, rio=rio, atk_nivel=atk_nivel,
                 )
             )
 
@@ -256,7 +259,7 @@ def _avaliar_candidatas(
     for idx, comp in enumerate(composicoes):
         fatia = probs[idx * n_def : (idx + 1) * n_def]
         prob_media = sum(fatia) / n_def
-        st = stats_divisao(comp)
+        st = stats_divisao(comp, nivel=atk_nivel)
         resultados.append({
             "composicao": comp,
             "chance_vitoria": prob_media,
@@ -295,6 +298,8 @@ def _gerar_explicacoes(
     def_supply=1.0,
     atk_planning=0.0,
     orcamento_ic=None,
+    atk_nivel=1,
+    def_nivel=1,
 ):
     """Gera explicações estratégicas curtas baseadas nos números reais da divisão."""
     comp = item["composicao"]
@@ -365,6 +370,11 @@ def _gerar_explicacoes(
             f"Suprimento em combate: Aliado {int(round(atk_supply * 100))}% vs Inimigo {int(round(def_supply * 100))}%."
         )
 
+    if atk_nivel != def_nivel:
+        explicacoes.append(
+            f"Equipamento tecnológico: Aliado {NIVEIS_EQUIPAMENTO[atk_nivel]} vs Inimigo {NIVEIS_EQUIPAMENTO[def_nivel]}."
+        )
+
     if orcamento_ic is not None:
         explicacoes.append(f"Template respeita o teto de orçamento industrial configurado (máx. {int(orcamento_ic)} IC).")
 
@@ -388,6 +398,8 @@ def _serializar_opcao(
     def_supply=1.0,
     atk_planning=0.0,
     orcamento_ic=None,
+    atk_nivel=1,
+    def_nivel=1,
 ):
     st = item["stats"]
     prob = item["chance_vitoria"]
@@ -418,6 +430,7 @@ def _serializar_opcao(
             cas_support, def_cas_support, defensores,
             rio=rio, atk_supply=atk_supply, def_supply=def_supply,
             atk_planning=atk_planning, orcamento_ic=orcamento_ic,
+            atk_nivel=atk_nivel, def_nivel=def_nivel,
         ),
     }
 
@@ -425,11 +438,14 @@ def _serializar_opcao(
 def _validar_parametros_comuns(
     terreno, rio, fort_level, permitir_fortes_avancados, direcoes_ataque,
     atk_supply, def_supply, atk_planning, def_entrenchment,
+    atk_nivel=1, def_nivel=1,
 ):
     if terreno not in TERRENOS:
         raise ValueError(f"Terreno inválido: '{terreno}'. Use um de {list(TERRENOS)}.")
     if rio not in RIOS_INFO:
         raise ValueError(f"Tipo de rio inválido: '{rio}'. Use um de {list(RIOS_INFO)}.")
+    if atk_nivel not in NIVEIS_EQUIPAMENTO or def_nivel not in NIVEIS_EQUIPAMENTO:
+        raise ValueError("atk_nivel e def_nivel devem ser 1, 2 ou 3.")
     max_forte = MAX_FORTE_AVANCADO if permitir_fortes_avancados else TERRENOS_INFO[terreno]["max_forte"]
     if not (0 <= fort_level <= max_forte):
         raise ValueError(
@@ -461,6 +477,8 @@ def otimizar_divisao(
     atk_planning=0.0,
     def_entrenchment=None,
     orcamento_ic=None,
+    atk_nivel=1,
+    def_nivel=1,
 ):
     """
     Busca a melhor divisão atacante para os parâmetros fornecidos.
@@ -470,6 +488,7 @@ def otimizar_divisao(
     _validar_parametros_comuns(
         terreno, rio, fort_level, permitir_fortes_avancados, direcoes_ataque,
         atk_supply, def_supply, atk_planning, def_entrenchment,
+        atk_nivel=atk_nivel, def_nivel=def_nivel,
     )
     if not (6 <= largura_combate <= LARGURA_MAXIMA):
         raise ValueError(f"largura_combate deve estar entre 6 e {LARGURA_MAXIMA}.")
@@ -480,18 +499,18 @@ def otimizar_divisao(
     def_supply_val = round(float(def_supply), 2)
     atk_planning_val = round(float(atk_planning), 2)
     fort_ef = _fort_efetivo(fort_level, direcoes_ataque)
-    defensores = _stats_defensores(inimigo, def_supply=def_supply_val, def_entrenchment=def_entrenchment)
+    defensores = _stats_defensores(inimigo, def_supply=def_supply_val, def_entrenchment=def_entrenchment, def_nivel=def_nivel)
 
     # Fase 1: avalia todas as bases de combate sem companhias de suporte
     bases = _gerar_bases_combate(largura_combate, terreno, rio=rio)
     if orcamento_ic is not None:
-        bases_no_orcamento = [b for b in bases if stats_divisao(b)["custo_ic"] <= orcamento_ic]
+        bases_no_orcamento = [b for b in bases if stats_divisao(b, nivel=atk_nivel)["custo_ic"] <= orcamento_ic]
         if bases_no_orcamento:
             bases = bases_no_orcamento
 
     avaliadas_base = _avaliar_candidatas(
         bases, defensores, terreno, fort_ef, cas_support, def_cas_support,
-        atk_supply_val, atk_planning_val, rio=rio,
+        atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
     )
 
     top_vitoria = sorted(avaliadas_base, key=lambda x: (-x["chance_vitoria"], x["stats"]["custo_ic"]))[:20]
@@ -514,7 +533,7 @@ def otimizar_divisao(
             for sup_nome, ativo in zip(chaves_suporte, combo):
                 if ativo:
                     comp[sup_nome] = 1
-            if orcamento_ic is not None and stats_divisao(comp)["custo_ic"] > orcamento_ic:
+            if orcamento_ic is not None and stats_divisao(comp, nivel=atk_nivel)["custo_ic"] > orcamento_ic:
                 continue
             candidatas_finais.append(comp)
 
@@ -523,7 +542,7 @@ def otimizar_divisao(
 
     avaliadas_finais = _avaliar_candidatas(
         candidatas_finais, defensores, terreno, fort_ef, cas_support, def_cas_support,
-        atk_supply_val, atk_planning_val, rio=rio,
+        atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
     )
 
     melhor_prob = max(x["chance_vitoria"] for x in avaliadas_finais)
@@ -551,6 +570,8 @@ def otimizar_divisao(
             "atk_planning": atk_planning_val,
             "def_entrenchment": def_entrenchment,
             "orcamento_ic": orcamento_ic,
+            "atk_nivel": atk_nivel,
+            "def_nivel": def_nivel,
             "inimigo": inimigo,
             "inimigo_nome": nome_inimigo,
             "candidatas_avaliadas": len(bases) + len(candidatas_finais),
@@ -560,12 +581,14 @@ def otimizar_divisao(
             cas_support, def_cas_support, defensores,
             rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
             atk_planning=atk_planning_val, orcamento_ic=orcamento_ic,
+            atk_nivel=atk_nivel, def_nivel=def_nivel,
         ),
         "custo_beneficio": _serializar_opcao(
             custo_beneficio, terreno, fort_level, fort_ef, direcoes_ataque,
             cas_support, def_cas_support, defensores,
             rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
             atk_planning=atk_planning_val, orcamento_ic=orcamento_ic,
+            atk_nivel=atk_nivel, def_nivel=def_nivel,
         ),
     }
 
@@ -584,6 +607,8 @@ def simular_divisao(
     direcoes_ataque=1,
     atk_planning=0.0,
     def_entrenchment=None,
+    atk_nivel=1,
+    def_nivel=1,
 ):
     """
     Modo Simulador Manual (1x1): avalia uma divisão montada diretamente pelo usuário
@@ -592,6 +617,7 @@ def simular_divisao(
     _validar_parametros_comuns(
         terreno, rio, fort_level, permitir_fortes_avancados, direcoes_ataque,
         atk_supply, def_supply, atk_planning, def_entrenchment,
+        atk_nivel=atk_nivel, def_nivel=def_nivel,
     )
 
     limpa = {}
@@ -601,7 +627,7 @@ def simular_divisao(
         if qtd > 0:
             limpa[chave] = int(qtd)
 
-    st = stats_divisao(limpa)
+    st = stats_divisao(limpa, nivel=atk_nivel)
     if st["batalhoes"] > MAX_BATALHOES:
         raise ValueError(f"A divisão excede o limite de {MAX_BATALHOES} batalhões de combate.")
     if st["suportes"] > MAX_SUPORTE:
@@ -613,11 +639,11 @@ def simular_divisao(
     def_supply_val = round(float(def_supply), 2)
     atk_planning_val = round(float(atk_planning), 2)
     fort_ef = _fort_efetivo(fort_level, direcoes_ataque)
-    defensores = _stats_defensores(inimigo, def_supply=def_supply_val, def_entrenchment=def_entrenchment)
+    defensores = _stats_defensores(inimigo, def_supply=def_supply_val, def_entrenchment=def_entrenchment, def_nivel=def_nivel)
 
     item = _avaliar_candidatas(
         [limpa], defensores, terreno, fort_ef, cas_support, def_cas_support,
-        atk_supply_val, atk_planning_val, rio=rio,
+        atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
     )[0]
 
     nome_inimigo = "Inimigo Misto (Todos os perfis)" if inimigo == "misto" else INIMIGOS_PADRAO[inimigo]["nome"]
@@ -636,6 +662,8 @@ def simular_divisao(
             "def_supply": def_supply_val,
             "atk_planning": atk_planning_val,
             "def_entrenchment": def_entrenchment,
+            "atk_nivel": atk_nivel,
+            "def_nivel": def_nivel,
             "inimigo": inimigo,
             "inimigo_nome": nome_inimigo,
             "candidatas_avaliadas": 1,
@@ -644,7 +672,7 @@ def simular_divisao(
             item, terreno, fort_level, fort_ef, direcoes_ataque,
             cas_support, def_cas_support, defensores,
             rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
-            atk_planning=atk_planning_val,
+            atk_planning=atk_planning_val, atk_nivel=atk_nivel, def_nivel=def_nivel,
         ),
     }
 

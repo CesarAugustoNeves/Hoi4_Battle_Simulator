@@ -28,41 +28,85 @@ if len(sys.argv) > 1:
 pasta_equipamentos = os.path.join(pasta_unidades, "equipment")
 pasta_modulos = os.path.join(pasta_equipamentos, "modules")
 
-# Unidades usadas no projeto, com o equipamento do início do jogo (1936)
+# Unidades usadas no projeto, com equipamentos dos 3 níveis oficiais (1936, 1939/40 e 1942/43)
+NIVEIS = (1, 2, 3)
+
 BATALHOES = {
     # Regimentos de combate (vão na grade 5x5)
-    "infantaria": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "infantry", "equipamento": "infantry_equipment_1"},
-    "motorizada": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "motorized", "equipamento": "infantry_equipment_1", "equipamento_extra": "motorized_equipment_1"},
-    "alpinistas": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "mountaineers", "equipamento": "infantry_equipment_1"},
-    "fuzileiros": {"tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "marine", "equipamento": "infantry_equipment_1"},
-    "artilharia": {"tipo": "combate", "arquivo": "artillery_brigade.txt", "sub_unit": "artillery_brigade", "equipamento": "artillery_equipment_1"},
-    "antitanque": {"tipo": "combate", "arquivo": "anti_tank_brigade.txt", "sub_unit": "anti_tank_brigade", "equipamento": "anti_tank_equipment_1"},
-    # Tanques não têm equipamento pronto: cada país monta o seu no designer.
-    # Usamos os chassis iniciais (1934/1936/1938) com módulos padrão do jogo.
+    "infantaria": {
+        "tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "infantry",
+        "equipamentos": {1: "infantry_equipment_1", 2: "infantry_equipment_2", 3: "infantry_equipment_3"},
+    },
+    "motorizada": {
+        "tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "motorized",
+        "equipamentos": {1: "infantry_equipment_1", 2: "infantry_equipment_2", 3: "infantry_equipment_3"},
+        "equipamento_extra": "motorized_equipment_1",
+    },
+    "alpinistas": {
+        "tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "mountaineers",
+        "equipamentos": {1: "infantry_equipment_1", 2: "infantry_equipment_2", 3: "infantry_equipment_3"},
+    },
+    "fuzileiros": {
+        "tipo": "combate", "arquivo": "infantry.txt", "sub_unit": "marine",
+        "equipamentos": {1: "infantry_equipment_1", 2: "infantry_equipment_2", 3: "infantry_equipment_3"},
+    },
+    "artilharia": {
+        "tipo": "combate", "arquivo": "artillery_brigade.txt", "sub_unit": "artillery_brigade",
+        "equipamentos": {1: "artillery_equipment_1", 2: "artillery_equipment_2", 3: "artillery_equipment_3"},
+    },
+    "antitanque": {
+        "tipo": "combate", "arquivo": "anti_tank_brigade.txt", "sub_unit": "anti_tank_brigade",
+        "equipamentos": {1: "anti_tank_equipment_1", 2: "anti_tank_equipment_2", 3: "anti_tank_equipment_3"},
+    },
+    # Tanques: chassi + módulos correspondentes a cada era (I: 1936, II: 1939/40, III: 1942/43)
     "tanque_leve": {
-        "tipo": "combate",
-        "arquivo": "light_armor.txt", "sub_unit": "light_armor", "equipamento": "light_tank_chassis_1",
-        "modulos": ["tank_light_one_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
-                    "tank_gasoline_engine", "tank_heavy_machine_gun"],
+        "tipo": "combate", "arquivo": "light_armor.txt", "sub_unit": "light_armor",
+        "equipamentos": {1: "light_tank_chassis_1", 2: "light_tank_chassis_2", 3: "light_tank_chassis_3"},
+        "modulos_por_nivel": {
+            1: ["tank_light_one_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor", "tank_gasoline_engine", "tank_heavy_machine_gun"],
+            2: ["tank_light_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor", "tank_gasoline_engine", "tank_small_cannon"],
+            3: ["tank_light_two_man_tank_turret", "tank_bogie_suspension", "tank_welded_armor", "tank_gasoline_engine", "tank_small_cannon_2"],
+        },
     },
     "tanque_medio": {
-        "tipo": "combate",
-        "arquivo": "medium_armor.txt", "sub_unit": "medium_armor", "equipamento": "medium_tank_chassis_1",
-        "modulos": ["tank_medium_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
-                    "tank_gasoline_engine", "tank_medium_cannon"],
+        "tipo": "combate", "arquivo": "medium_armor.txt", "sub_unit": "medium_armor",
+        "equipamentos": {1: "medium_tank_chassis_1", 2: "medium_tank_chassis_2", 3: "medium_tank_chassis_3"},
+        "modulos_por_nivel": {
+            1: ["tank_medium_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor", "tank_gasoline_engine", "tank_medium_cannon"],
+            2: ["tank_medium_three_man_tank_turret", "tank_bogie_suspension", "tank_welded_armor", "tank_gasoline_engine", "tank_medium_cannon"],
+            3: ["tank_medium_three_man_tank_turret", "tank_bogie_suspension", "tank_welded_armor", "tank_gasoline_engine", "tank_medium_cannon_2"],
+        },
     },
     "tanque_pesado": {
-        "tipo": "combate",
-        "arquivo": "heavy_armor.txt", "sub_unit": "heavy_armor", "equipamento": "heavy_tank_chassis_1",
-        "modulos": ["tank_heavy_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor",
-                    "tank_gasoline_engine", "tank_small_cannon"],
+        "tipo": "combate", "arquivo": "heavy_armor.txt", "sub_unit": "heavy_armor",
+        "equipamentos": {1: "heavy_tank_chassis_1", 2: "heavy_tank_chassis_2", 3: "heavy_tank_chassis_3"},
+        "modulos_por_nivel": {
+            1: ["tank_heavy_two_man_tank_turret", "tank_bogie_suspension", "tank_riveted_armor", "tank_gasoline_engine", "tank_small_cannon"],
+            2: ["tank_heavy_three_man_tank_turret", "tank_bogie_suspension", "tank_welded_armor", "tank_gasoline_engine", "tank_heavy_cannon"],
+            3: ["tank_heavy_three_man_tank_turret", "tank_bogie_suspension", "tank_welded_armor", "tank_gasoline_engine", "tank_heavy_cannon_2"],
+        },
     },
-    # Companhias de suporte (vão na coluna de 5 slots, largura = 0, máx. 1 de cada)
-    "engenharia": {"tipo": "suporte", "arquivo": "engineer.txt", "sub_unit": "engineer", "equipamento": "infantry_equipment_1"},
-    "artilharia_suporte": {"tipo": "suporte", "arquivo": "artillery.txt", "sub_unit": "artillery", "equipamento": "artillery_equipment_1"},
-    "antiaerea_suporte": {"tipo": "suporte", "arquivo": "anti-air.txt", "sub_unit": "anti_air", "equipamento": "anti_air_equipment_1"},
-    "antitanque_suporte": {"tipo": "suporte", "arquivo": "anti_tank.txt", "sub_unit": "anti_tank", "equipamento": "anti_tank_equipment_1"},
-    "reconhecimento": {"tipo": "suporte", "arquivo": "recon.txt", "sub_unit": "recon", "equipamento": "infantry_equipment_1"},
+    # Companhias de suporte (largura = 0, máx. 1 de cada)
+    "engenharia": {
+        "tipo": "suporte", "arquivo": "engineer.txt", "sub_unit": "engineer",
+        "equipamentos": {1: "infantry_equipment_1", 2: "infantry_equipment_2", 3: "infantry_equipment_3"},
+    },
+    "artilharia_suporte": {
+        "tipo": "suporte", "arquivo": "artillery.txt", "sub_unit": "artillery",
+        "equipamentos": {1: "artillery_equipment_1", 2: "artillery_equipment_2", 3: "artillery_equipment_3"},
+    },
+    "antiaerea_suporte": {
+        "tipo": "suporte", "arquivo": "anti-air.txt", "sub_unit": "anti_air",
+        "equipamentos": {1: "anti_air_equipment_1", 2: "anti_air_equipment_2", 3: "anti_air_equipment_3"},
+    },
+    "antitanque_suporte": {
+        "tipo": "suporte", "arquivo": "anti_tank.txt", "sub_unit": "anti_tank",
+        "equipamentos": {1: "anti_tank_equipment_1", 2: "anti_tank_equipment_2", 3: "anti_tank_equipment_3"},
+    },
+    "reconhecimento": {
+        "tipo": "suporte", "arquivo": "recon.txt", "sub_unit": "recon",
+        "equipamentos": {1: "infantry_equipment_1", 2: "infantry_equipment_2", 3: "infantry_equipment_3"},
+    },
 }
 
 # Stats de equipamento que o projeto usa (nome no jogo -> nome no projeto)
@@ -202,52 +246,55 @@ def gerar_tabela():
     modulos = ler_blocos(pasta_modulos, "equipment_modules")
 
     linhas = []
-    for nome_projeto, info in BATALHOES.items():
-        sub_unit = para_dict(ler_arquivo(os.path.join(pasta_unidades, info["arquivo"])))["sub_units"][info["sub_unit"]]
+    for nivel in NIVEIS:
+        for nome_projeto, info in BATALHOES.items():
+            sub_unit = para_dict(ler_arquivo(os.path.join(pasta_unidades, info["arquivo"])))["sub_units"][info["sub_unit"]]
+            nome_eq = info["equipamentos"][nivel]
 
-        stats = stats_do_equipamento(info["equipamento"], equipamentos)
-        if "equipamento_extra" in info:
-            extra_stats = stats_do_equipamento(info["equipamento_extra"], equipamentos)
+            stats = stats_do_equipamento(nome_eq, equipamentos)
+            if "equipamento_extra" in info:
+                extra_stats = stats_do_equipamento(info["equipamento_extra"], equipamentos)
+                for chave in STATS:
+                    if chave != "build_cost_ic":
+                        stats[chave] += extra_stats[chave]
+            if "modulos_por_nivel" in info:
+                stats = aplicar_modulos(stats, info["modulos_por_nivel"][nivel], modulos)
+
+            # Modificadores do próprio batalhão (ex.: tanque leve tem breakthrough = 0.15, ou seja, +15%)
             for chave in STATS:
-                if chave != "build_cost_ic":
-                    stats[chave] += extra_stats[chave]
-        if "modulos" in info:
-            stats = aplicar_modulos(stats, info["modulos"], modulos)
+                if chave != "build_cost_ic" and isinstance(sub_unit.get(chave), (int, float)):
+                    stats[chave] *= 1 + sub_unit[chave]
 
-        # Modificadores do próprio batalhão (ex.: tanque leve tem breakthrough = 0.15, ou seja, +15%)
-        for chave in STATS:
-            if chave != "build_cost_ic" and isinstance(sub_unit.get(chave), (int, float)):
-                stats[chave] *= 1 + sub_unit[chave]
+            # Custo industrial (IC) total de uma unidade = soma de (qtd * custo unitário) de cada equipamento em need
+            arquetipo_principal = equipamentos[nome_eq].get("archetype", nome_eq)
+            custo_total = 0.0
+            for eq_arq, qtd in sub_unit.get("need", {}).items():
+                if not isinstance(qtd, (int, float)):
+                    continue
+                if eq_arq == arquetipo_principal:
+                    custo_total += qtd * stats["build_cost_ic"]
+                elif eq_arq in equipamentos:
+                    custo_total += qtd * stats_do_equipamento(eq_arq, equipamentos)["build_cost_ic"]
+            stats["build_cost_ic"] = custo_total
 
-        # Custo industrial (IC) total de uma unidade = soma de (qtd * custo unitário) de cada equipamento em need
-        arquetipo_principal = equipamentos[info["equipamento"]].get("archetype", info["equipamento"])
-        custo_total = 0.0
-        for eq_arq, qtd in sub_unit.get("need", {}).items():
-            if not isinstance(qtd, (int, float)):
-                continue
-            if eq_arq == arquetipo_principal:
-                custo_total += qtd * stats["build_cost_ic"]
-            elif eq_arq in equipamentos:
-                custo_total += qtd * stats_do_equipamento(eq_arq, equipamentos)["build_cost_ic"]
-        stats["build_cost_ic"] = custo_total
+            linha = {
+                "batalhao": nome_projeto,
+                "nivel": nivel,
+                "tipo": info["tipo"],
+                "sub_unit_jogo": info["sub_unit"],
+                "equipamento_jogo": nome_eq,
+                "largura": sub_unit["combat_width"],
+                "org": sub_unit["max_organisation"],   # o jogo escreve "organisation", com S
+            }
+            linha.update({STATS[chave]: round(valor, 2) for chave, valor in stats.items()})
 
-        linha = {
-            "batalhao": nome_projeto,
-            "tipo": info["tipo"],
-            "sub_unit_jogo": info["sub_unit"],
-            "equipamento_jogo": info["equipamento"],
-            "largura": sub_unit["combat_width"],
-            "org": sub_unit["max_organisation"],   # o jogo escreve "organisation", com S
-        }
-        linha.update({STATS[chave]: round(valor, 2) for chave, valor in stats.items()})
+            # Penalidade/bônus de ATAQUE por terreno, contra fortes e travessia de rio
+            for terreno_jogo, terreno_projeto in TERRENOS.items():
+                linha[f"ataque_{terreno_projeto}"] = sub_unit.get(terreno_jogo, {}).get("attack", 0)
+            linha["ataque_forte"] = sub_unit.get("fort", {}).get("attack", 0)
+            linha["ataque_rio"] = sub_unit.get("river", {}).get("attack", 0)
 
-        # Penalidade/bônus de ATAQUE por terreno, contra fortes e travessia de rio
-        for terreno_jogo, terreno_projeto in TERRENOS.items():
-            linha[f"ataque_{terreno_projeto}"] = sub_unit.get(terreno_jogo, {}).get("attack", 0)
-        linha["ataque_forte"] = sub_unit.get("fort", {}).get("attack", 0)
-        linha["ataque_rio"] = sub_unit.get("river", {}).get("attack", 0)
-
-        linhas.append(linha)
+            linhas.append(linha)
     return pd.DataFrame(linhas)
 
 

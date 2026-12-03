@@ -74,9 +74,10 @@ def sortear_divisao():
 print(f"Gerando {quantidade_batalhas} batalhas simuladas...")
 
 for i in range(quantidade_batalhas):
-    # Atributos da Divisão Atacante (calculados a partir dos batalhões sorteados)
+    # Atributos da Divisão Atacante (calculados a partir dos batalhões e nível de equipamento 1, 2 ou 3)
     divisao_atacante = sortear_divisao()
-    atk = stats_divisao(divisao_atacante)
+    nivel_atk = random.choice([1, 2, 3])
+    atk = stats_divisao(divisao_atacante, nivel=nivel_atk)
     atk_soft_attack = round(atk["soft_attack"], 2)
     atk_hard_attack = round(atk["hard_attack"], 2)
     atk_breakthrough = round(atk["breakthrough"], 2)
@@ -87,9 +88,10 @@ for i in range(quantidade_batalhas):
     atk_supply = round(random.uniform(0.3, 1.0), 2)
     atk_planning = round(random.uniform(0.0, 0.30), 2)  # Barra de planejamento (0% a +30%, PLANNING_MAX)
 
-    # Atributos da Divisão Defensora (também calculados a partir de batalhões sorteados)
+    # Atributos da Divisão Defensora (também com nível de equipamento 1, 2 ou 3)
     divisao_defensora = sortear_divisao()
-    dfs = stats_divisao(divisao_defensora)
+    nivel_def = random.choice([1, 2, 3])
+    dfs = stats_divisao(divisao_defensora, nivel=nivel_def)
     def_defense = round(dfs["defense"], 2)
     def_soft_attack = round(dfs["soft_attack"], 2)
     def_hard_attack = round(dfs["hard_attack"], 2)

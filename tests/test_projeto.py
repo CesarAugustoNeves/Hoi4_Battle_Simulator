@@ -228,6 +228,21 @@ class TestOtimizadorEAPI(unittest.TestCase):
         self.assertEqual(r_sim.status_code, 200)
         self.assertIn("resultado", r_sim.json())
 
+    def test_niveis_equipamento_1_2_3(self):
+        comp = {"infantaria": 7, "artilharia": 2, "tanque_medio": 2}
+        s1 = stats_divisao(comp, nivel=1)
+        s2 = stats_divisao(comp, nivel=2)
+        s3 = stats_divisao(comp, nivel=3)
+
+        self.assertGreater(s2["soft_attack"], s1["soft_attack"])
+        self.assertGreater(s3["soft_attack"], s2["soft_attack"])
+        self.assertGreater(s3["armor"], s1["armor"])
+
+        # Aliado Nível III contra Inimigo Nível I deve vencer muito mais facilmente do que Nível I contra Nível III
+        r_vantagem = simular_divisao(comp, terreno="floresta", atk_nivel=3, def_nivel=1)
+        r_desvantagem = simular_divisao(comp, terreno="floresta", atk_nivel=1, def_nivel=3)
+        self.assertGreater(r_vantagem["resultado"]["chance_vitoria"], r_desvantagem["resultado"]["chance_vitoria"])
+
     def test_api_endpoints(self):
         client = TestClient(app)
 

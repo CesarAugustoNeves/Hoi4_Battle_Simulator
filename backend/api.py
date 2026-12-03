@@ -21,6 +21,7 @@ from backend.batalhoes import (
     LARGURA_MAXIMA,
     MAX_BATALHOES,
     MAX_SUPORTE,
+    NIVEIS_EQUIPAMENTO,
     RIOS_INFO,
     TERRENOS,
     TERRENOS_INFO,
@@ -66,6 +67,8 @@ class OtimizacaoRequest(BaseModel):
     atk_planning: float = Field(default=0.0, ge=0.0, le=0.30)
     def_entrenchment: Optional[int] = Field(default=None, ge=0, le=25)
     orcamento_ic: Optional[int] = Field(default=None, ge=200, le=20000)
+    atk_nivel: Literal[1, 2, 3] = 1
+    def_nivel: Literal[1, 2, 3] = 1
     inimigo: InimigoLiteral = "infantaria_artilharia"
 
 
@@ -82,6 +85,8 @@ class SimulacaoManualRequest(BaseModel):
     def_supply: float = Field(default=1.0, ge=0.3, le=1.0)
     atk_planning: float = Field(default=0.0, ge=0.0, le=0.30)
     def_entrenchment: Optional[int] = Field(default=None, ge=0, le=25)
+    atk_nivel: Literal[1, 2, 3] = 1
+    def_nivel: Literal[1, 2, 3] = 1
     inimigo: InimigoLiteral = "infantaria_artilharia"
 
 
@@ -139,6 +144,7 @@ def opcoes():
         "terrenos": TERRENOS,
         "terrenos_info": TERRENOS_INFO,
         "rios": RIOS_INFO,
+        "niveis_equipamento": NIVEIS_EQUIPAMENTO,
         "inimigos": inimigos,
         "batalhoes": BATALHOES,
     }
@@ -161,6 +167,8 @@ def api_otimizar(req: OtimizacaoRequest):
             atk_planning=req.atk_planning,
             def_entrenchment=req.def_entrenchment,
             orcamento_ic=req.orcamento_ic,
+            atk_nivel=req.atk_nivel,
+            def_nivel=req.def_nivel,
             inimigo=req.inimigo,
         )
     except ValueError as err:
@@ -183,6 +191,8 @@ def api_simular(req: SimulacaoManualRequest):
             def_supply=req.def_supply,
             atk_planning=req.atk_planning,
             def_entrenchment=req.def_entrenchment,
+            atk_nivel=req.atk_nivel,
+            def_nivel=req.def_nivel,
             inimigo=req.inimigo,
         )
     except ValueError as err:
