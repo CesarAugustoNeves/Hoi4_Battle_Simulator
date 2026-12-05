@@ -524,9 +524,8 @@ def otimizar_divisao(
         chave = tuple(sorted(item["composicao"].items()))
         selecionadas_map[chave] = item["composicao"]
 
-    # Fase 2: testa combinações de companhias de suporte (2^5 = 32) nas bases selecionadas.
-    # Quando o inimigo tem CAS ativo (def_cas_support == 1), prioriza Companhia Antiaérea
-    # no suporte (doutrina HOI4: reduz até 75% do impacto do CAS inimigo).
+    # Fase 2: testa todas as combinações de companhias de suporte (2^5 = 32) nas bases selecionadas,
+    # deixando o modelo XGBoost decidir livremente quais suportes maximizam a chance de vitória.
     chaves_suporte = list(COMPANHIAS_SUPORTE)
     candidatas_finais = []
     for base_comp in selecionadas_map.values():
@@ -535,8 +534,6 @@ def otimizar_divisao(
             for sup_nome, ativo in zip(chaves_suporte, combo):
                 if ativo:
                     comp[sup_nome] = 1
-            if def_cas_support == 1 and comp.get("antiaerea_suporte", 0) == 0:
-                continue
             if orcamento_ic is not None and stats_divisao(comp, nivel=atk_nivel)["custo_ic"] > orcamento_ic:
                 continue
             candidatas_finais.append(comp)
@@ -549,8 +546,9 @@ def otimizar_divisao(
         atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
     )
 
+    # Recomendada: guiada diretamente pela maior probabilidade prevista pela IA (desempate por IC só em empate exato <= 0.05 p.p.)
     melhor_prob = max(x["chance_vitoria"] for x in avaliadas_finais)
-    empate_tecnico = [x for x in avaliadas_finais if x["chance_vitoria"] >= melhor_prob - 0.005]
+    empate_tecnico = [x for x in avaliadas_finais if x["chance_vitoria"] >= melhor_prob - 0.0005]
     recomendada = min(empate_tecnico, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
 
     limiar_cb = max(0.0, melhor_prob - 0.10)
