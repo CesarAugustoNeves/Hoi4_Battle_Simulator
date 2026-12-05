@@ -161,12 +161,13 @@ class TestOtimizadorEAPI(unittest.TestCase):
 
         self.assertLessEqual(cb["status"]["custo_ic"], rec["status"]["custo_ic"])
 
-    def test_doutrina_terreno_e_cenario_dificil(self):
+    def test_especialistas_por_terreno_guiados_pela_ia_e_cenario_dificil(self):
         # Pântano tem limite natural de forte nível 3; nível 4 sem flag avançada deve ser rejeitado
         with self.assertRaises(ValueError):
             otimizar_divisao(terreno="pantano", fort_level=4, largura_combate=25)
 
         # Cenário difícil (Pântano + Forte 4 com fortes avançados + largura 25) não deve falhar quando chance < 50%
+        # Sem filtros manuais de batalhões, o próprio XGBoost escolhe Fuzileiros pelos modificadores de pântano (+30%)
         res_pantano = otimizar_divisao(
             terreno="pantano",
             fort_level=4,
@@ -176,11 +177,9 @@ class TestOtimizadorEAPI(unittest.TestCase):
             inimigo="infantaria_artilharia",
         )
         comp_pantano = res_pantano["recomendada"]["composicao_detalhada"]
-        self.assertEqual(comp_pantano.get("tanque_pesado", 0), 0)
-        self.assertEqual(comp_pantano.get("tanque_leve", 0), 0)
-        self.assertEqual(comp_pantano.get("alpinistas", 0), 0)
+        self.assertGreater(comp_pantano.get("fuzileiros", 0), 0)
 
-        # Montanha não deve recomendar tanques
+        # Sem filtros manuais, o próprio XGBoost escolhe Alpinistas em Montanha pelos modificadores (+35%)
         res_montanha = otimizar_divisao(
             terreno="montanha",
             fort_level=3,
@@ -189,20 +188,17 @@ class TestOtimizadorEAPI(unittest.TestCase):
             inimigo="infantaria_entrincheirada",
         )
         comp_montanha = res_montanha["recomendada"]["composicao_detalhada"]
-        self.assertEqual(comp_montanha.get("tanque_pesado", 0), 0)
-        self.assertEqual(comp_montanha.get("tanque_leve", 0), 0)
+        self.assertGreater(comp_montanha.get("alpinistas", 0), 0)
 
-        # Planície não deve recomendar forças especiais (Alpinistas/Fuzileiros)
-        res_planicie = otimizar_divisao(
+        # Sem filtros manuais, o próprio XGBoost escolhe Fuzileiros em travessia de Rio Grande (+30%)
+        res_rio = otimizar_divisao(
             terreno="planicie",
-            fort_level=0,
+            rio="grande",
             largura_combate=30,
-            cas_support=0,
-            inimigo="infantaria_artilharia",
+            inimigo="infantaria_entrincheirada",
         )
-        comp_planicie = res_planicie["recomendada"]["composicao_detalhada"]
-        self.assertEqual(comp_planicie.get("alpinistas", 0), 0)
-        self.assertEqual(comp_planicie.get("fuzileiros", 0), 0)
+        comp_rio = res_rio["recomendada"]["composicao_detalhada"]
+        self.assertGreater(comp_rio.get("fuzileiros", 0), 0)
 
     def test_suprimento_atacante_e_defensor(self):
         # Inimigo cercado (def_supply=0.30) deve dar chance muito maior ao atacante do que suprimento cheio
@@ -276,20 +272,21 @@ class TestOtimizadorEAPI(unittest.TestCase):
         self.assertLessEqual(res["recomendada"]["status"]["custo_ic"], 1000)
         self.assertLessEqual(res["custo_beneficio"]["status"]["custo_ic"], 1000)
 
-    def test_urbano_rio_grande_e_antitanque_contra_blindada(self):
-        # Urbano e Rio Grande não devem recomendar tanques
-        res_urb = otimizar_divisao(terreno="urbano", largura_combate=30, inimigo="infantaria_entrincheirada")
-        comp_urb = res_urb["recomendada"]["composicao_detalhada"]
-        self.assertEqual(comp_urb.get("tanque_medio", 0) + comp_urb.get("tanque_pesado", 0), 0)
-
-        res_rio = otimizar_divisao(terreno="planicie", rio="grande", largura_combate=30, inimigo="infantaria_entrincheirada")
-        comp_rio = res_rio["recomendada"]["composicao_detalhada"]
-        self.assertEqual(comp_rio.get("tanque_medio", 0) + comp_rio.get("tanque_pesado", 0), 0)
-
+    def test_antitanque_contra_blindada_e_penalidades_aprendidas_pela_ia(self):
         # Contra Divisão Blindada Pesada, adicionar Antitanque deve melhorar a chance frente a infantaria+artilharia sem AT
         sem_at = simular_divisao({"infantaria": 10, "artilharia": 3, "engenharia": 1}, terreno="planicie", inimigo="blindada")
         com_at = simular_divisao({"infantaria": 10, "artilharia": 2, "antitanque": 4, "engenharia": 1}, terreno="planicie", inimigo="blindada")
         self.assertGreater(com_at["resultado"]["chance_vitoria"], sem_at["resultado"]["chance_vitoria"])
+
+        # Em Montanha, a IA deve atribuir maior chance a Alpinistas do que à mesma divisão de Infantaria comum
+        inf_mont = simular_divisao({"infantaria": 11, "artilharia": 2, "engenharia": 1}, terreno="montanha", inimigo="infantaria_entrincheirada")
+        alp_mont = simular_divisao({"alpinistas": 11, "artilharia": 2, "engenharia": 1}, terreno="montanha", inimigo="infantaria_entrincheirada")
+        self.assertGreater(alp_mont["resultado"]["chance_vitoria"], inf_mont["resultado"]["chance_vitoria"])
+
+        # Em Pântano e Rio Grande, a IA deve atribuir maior chance a Fuzileiros do que a Infantaria comum
+        inf_pant = simular_divisao({"infantaria": 12, "artilharia": 2, "engenharia": 1}, terreno="pantano", inimigo="infantaria_entrincheirada")
+        fuz_pant = simular_divisao({"fuzileiros": 12, "artilharia": 2, "engenharia": 1}, terreno="pantano", inimigo="infantaria_entrincheirada")
+        self.assertGreater(fuz_pant["resultado"]["chance_vitoria"], inf_pant["resultado"]["chance_vitoria"])
 
     def test_api_endpoints(self):
         client = TestClient(app)

@@ -135,16 +135,12 @@ def _montar_cenario(
     }
 
 
-def _gerar_bases_combate(largura_maxima, terreno, rio="nenhum", largura_minima_override=None):
+def _gerar_bases_combate(largura_maxima, terreno=None, rio="nenhum", largura_minima_override=None):
     """
     Gera um conjunto abrangente de composições de combate válidas próximas à largura desejada,
-    respeitando regras práticas de doutrina do HOI4:
-      - Forças Especiais entram apenas no seu terreno/situação (Alpinistas em colina/montanha,
-        Fuzileiros em pântano ou travessia de rio);
-      - Infantaria Motorizada entra junto com blindados (ou em terreno aberto) para acompanhar
-        a velocidade e dar mais breakthrough;
-      - Blindados não são recomendados em Montanha, Pântano e Selva; Tanque Pesado não entra
-        em Rio Grande (-60% rio - 40% tanque pesado = -100%).
+    sem filtros manuais por terreno ou rio: todos os 9 batalhões de combate competem livremente
+    para que o próprio modelo XGBoost escolha quem tem melhor desempenho pelos seus modificadores
+    reais de terreno, rio, organização, blindagem e custo.
     """
     largura_minima = max(6, largura_maxima - 3) if largura_minima_override is None else max(1, largura_minima_override)
     bases_unicas = {}
@@ -159,24 +155,9 @@ def _gerar_bases_combate(largura_maxima, terreno, rio="nenhum", largura_minima_o
             chave = tuple(sorted(limpa.items()))
             bases_unicas[chave] = limpa
 
-    # Base de infantaria permitida para o terreno/rio (respeita Special Forces Cap)
-    inf_tipos = ["infantaria"]
-    if terreno in ("planicie", "deserto", "colina", "floresta"):
-        inf_tipos.append("motorizada")
-    if terreno in ("colina", "montanha"):
-        inf_tipos.append("alpinistas")
-    if terreno == "pantano" or rio in ("pequeno", "grande"):
-        inf_tipos.append("fuzileiros")
-
-    # Apoio de fogo e blindados permitidos para o terreno/rio:
-    # Em Montanha, Pântano, Selva, Urbano e Rio Grande, blindados sofrem penalidades severas (-40% a -100%)
-    if terreno in ("montanha", "pantano", "selva", "urbano") or rio == "grande":
-        apoio_tipos = ["artilharia", "antitanque"]
-    elif terreno == "floresta":
-        apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio"]
-    else:
-        apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio", "tanque_pesado"]
-
+    # Todos os batalhões competem livremente em qualquer terreno/rio — decisão 100% guiada pela IA
+    inf_tipos = ["infantaria", "motorizada", "alpinistas", "fuzileiros"]
+    apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio", "tanque_pesado"]
     permitidos = inf_tipos + apoio_tipos
 
     # 1. Divisões puras (1 tipo)
