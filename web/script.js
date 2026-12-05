@@ -321,16 +321,13 @@ function atualizarContadorManual() {
 }
 
 function atualizarPreviewManual() {
-    const lista = [];
-    UNIDADES_COMBATE_META.forEach(u => {
-        const q = composicaoManual[u.chave] || 0;
-        if (q > 0) lista.push(`${q}x ${u.nome}`);
-    });
-    UNIDADES_SUPORTE_META.forEach(s => {
-        if (composicaoManual[s.chave]) lista.push(`1x Companhia ${s.nome}`);
-    });
-    if (!document.getElementById('results').classList.contains('hidden')) {
-        renderizarDesignerHOI4(lista);
+    // Se já havia um resultado exibido, invalida para não mostrar stats antigos junto da divisão alterada
+    const results = document.getElementById('results');
+    if (!results.classList.contains('hidden')) {
+        results.classList.add('hidden');
+        const emptyState = document.getElementById('empty-state');
+        emptyState.classList.remove('hidden');
+        emptyState.innerHTML = 'Divisão alterada — clique em <strong>Simular Batalha (IA)</strong> para recalcular a chance de vitória e os stats.';
     }
 }
 
@@ -556,14 +553,58 @@ function renderizarOpcao(opcao, parametros) {
         : `Inimigo: ${parametros.inimigo_nome} • ${parametros.candidatas_avaliadas} composições avaliadas pelo modelo XGBoost.`;
 }
 
+function extrairMensagemErroApi(detalhe, status) {
+    if (typeof detalhe?.detail === 'string') {
+        return detalhe.detail;
+    }
+    if (Array.isArray(detalhe?.detail) && detalhe.detail.length > 0) {
+        return detalhe.detail
+            .map(item => {
+                const campo = Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : '';
+                return campo ? `${campo}: ${item.msg}` : item.msg;
+            })
+            .join(' | ');
+    }
+    return `Erro HTTP ${status}`;
+}
+
 document.getElementById('optimizer-form').addEventListener('submit', async function (e) {
     e.preventDefault();
+
+    const btn = document.getElementById('btn-otimizar');
+    const emptyState = document.getElementById('empty-state');
+    const loading = document.getElementById('loading');
+    const results = document.getElementById('results');
+    const errorBox = document.getElementById('error-box');
+
+    const fortLevel = parseInt(document.getElementById('fort_level').value, 10);
+    if (Number.isNaN(fortLevel)) {
+        errorBox.textContent = 'Informe um número válido para o Nível de Fortificação.';
+        errorBox.classList.remove('hidden');
+        return;
+    }
+
+    if (appModo === 'simulador') {
+        const { batalhoes } = calcularTotaisManuais();
+        if (batalhoes === 0) {
+            errorBox.textContent = 'Adicione pelo menos 1 batalhão de combate antes de simular a batalha.';
+            errorBox.classList.remove('hidden');
+            return;
+        }
+    } else {
+        const cw = parseInt(document.getElementById('combat_width').value, 10);
+        if (Number.isNaN(cw) || cw < 6 || cw > 40) {
+            errorBox.textContent = 'Informe uma Largura de Combate válida entre 6 e 40.';
+            errorBox.classList.remove('hidden');
+            return;
+        }
+    }
 
     const basePayload = {
         terreno: document.getElementById('terreno').value,
         rio: document.getElementById('rio').value,
         inimigo: document.getElementById('inimigo').value,
-        fort_level: parseInt(document.getElementById('fort_level').value, 10),
+        fort_level: fortLevel,
         permitir_fortes_avancados: document.getElementById('permitir_fortes_avancados').checked,
         direcoes_ataque: parseInt(document.getElementById('direcoes_ataque').value, 10),
         cas_support: document.getElementById('cas_support').checked ? 1 : 0,
@@ -575,12 +616,6 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         atk_nivel: parseInt(document.getElementById('atk_nivel').value, 10),
         def_nivel: parseInt(document.getElementById('def_nivel').value, 10),
     };
-
-    const btn = document.getElementById('btn-otimizar');
-    const emptyState = document.getElementById('empty-state');
-    const loading = document.getElementById('loading');
-    const results = document.getElementById('results');
-    const errorBox = document.getElementById('error-box');
 
     emptyState.classList.add('hidden');
     errorBox.classList.add('hidden');
@@ -612,7 +647,9 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
 
         if (!resposta.ok) {
             const detalhe = await resposta.json().catch(() => ({}));
-            throw new Error(detalhe.detail || `Erro HTTP ${resposta.status}`);
+            const erroApi = new Error(extrairMensagemErroApi(detalhe, resposta.status));
+            erroApi.ehErroHttp = true;
+            throw erroApi;
         }
 
         const dados = await resposta.json();
@@ -630,7 +667,9 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
 
         results.classList.remove('hidden');
     } catch (erro) {
-        errorBox.textContent = `Não foi possível consultar a API (${erro.message}). Verifique se o servidor FastAPI está rodando com: python -m uvicorn backend.api:app --reload`;
+        errorBox.textContent = erro.ehErroHttp
+            ? `Parâmetro inválido: ${erro.message}`
+            : `Não foi possível conectar à API (${erro.message}). Verifique se o servidor FastAPI está rodando com: python -m uvicorn backend.api:app --reload`;
         errorBox.classList.remove('hidden');
     } finally {
         loading.classList.add('hidden');

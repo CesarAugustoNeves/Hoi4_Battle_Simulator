@@ -184,6 +184,8 @@ def terreno_efetivo(composicao, terreno, fort_level=0, rio="nenhum"):
       - 100% Fuzileiros em Rio Grande (-60% + 30%) = 0.70 (-30%)
       - 100% Tanque Pesado em Rio Grande (-60% - 40%) = 0.10 (-90%)
     """
+    if terreno not in TERRENOS_INFO:
+        raise ValueError(f"Terreno inválido: '{terreno}'. Use um de {list(TERRENOS_INFO)}.")
     if rio not in RIOS_INFO:
         raise ValueError(f"Tipo de rio inválido: '{rio}'. Use um de {list(RIOS_INFO)}.")
 

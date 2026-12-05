@@ -132,7 +132,7 @@ def _montar_cenario(
     }
 
 
-def _gerar_bases_combate(largura_maxima, terreno, rio="nenhum"):
+def _gerar_bases_combate(largura_maxima, terreno, rio="nenhum", largura_minima_override=None):
     """
     Gera um conjunto abrangente de composições de combate válidas próximas à largura desejada,
     respeitando regras práticas de doutrina do HOI4:
@@ -143,7 +143,7 @@ def _gerar_bases_combate(largura_maxima, terreno, rio="nenhum"):
       - Blindados não são recomendados em Montanha, Pântano e Selva; Tanque Pesado não entra
         em Rio Grande (-60% rio - 40% tanque pesado = -100%).
     """
-    largura_minima = max(6, largura_maxima - 3)
+    largura_minima = max(6, largura_maxima - 3) if largura_minima_override is None else max(1, largura_minima_override)
     bases_unicas = {}
 
     def registrar(comp):
@@ -376,7 +376,12 @@ def _gerar_explicacoes(
         )
 
     if orcamento_ic is not None:
-        explicacoes.append(f"Template respeita o teto de orçamento industrial configurado (máx. {int(orcamento_ic)} IC).")
+        if st["custo_ic"] <= orcamento_ic:
+            explicacoes.append(f"Template respeita o teto de orçamento industrial configurado (máx. {int(orcamento_ic)} IC).")
+        else:
+            explicacoes.append(
+                f"Atenção: nenhuma composição válida coube em {int(orcamento_ic)} IC; exibindo a opção mais econômica encontrada ({st['custo_ic']:.0f} IC)."
+            )
 
     explicacoes.append(
         f"Largura {st['largura']} (org {st['org']:.1f}) com modificador efetivo de terreno {item['terrain_mod']:.2f} e custo de {st['custo_ic']:.0f} IC."
@@ -503,10 +508,21 @@ def otimizar_divisao(
 
     # Fase 1: avalia todas as bases de combate sem companhias de suporte
     bases = _gerar_bases_combate(largura_combate, terreno, rio=rio)
+    orcamento_estourado = False
     if orcamento_ic is not None:
         bases_no_orcamento = [b for b in bases if stats_divisao(b, nivel=atk_nivel)["custo_ic"] <= orcamento_ic]
+        if not bases_no_orcamento:
+            # Tenta larguras menores (até 1 batalhão) para respeitar o orçamento configurado
+            bases_menores = _gerar_bases_combate(largura_combate, terreno, rio=rio, largura_minima_override=2)
+            bases_no_orcamento = [b for b in bases_menores if stats_divisao(b, nivel=atk_nivel)["custo_ic"] <= orcamento_ic]
         if bases_no_orcamento:
             bases = bases_no_orcamento
+        else:
+            # Mesmo a menor divisão válida excede o teto: mantém apenas as opções mais baratas possíveis
+            orcamento_estourado = True
+            todas = _gerar_bases_combate(largura_combate, terreno, rio=rio, largura_minima_override=2)
+            todas.sort(key=lambda b: stats_divisao(b, nivel=atk_nivel)["custo_ic"])
+            bases = todas[:10]
 
     avaliadas_base = _avaliar_candidatas(
         bases, defensores, terreno, fort_ef, cas_support, def_cas_support,
@@ -546,14 +562,19 @@ def otimizar_divisao(
         atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
     )
 
-    # Recomendada: guiada diretamente pela maior probabilidade prevista pela IA (desempate por IC só em empate exato <= 0.05 p.p.)
-    melhor_prob = max(x["chance_vitoria"] for x in avaliadas_finais)
-    empate_tecnico = [x for x in avaliadas_finais if x["chance_vitoria"] >= melhor_prob - 0.0005]
-    recomendada = min(empate_tecnico, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
+    if orcamento_estourado:
+        # Quando nada coube no orçamento, prioriza o menor custo IC possível
+        recomendada = min(avaliadas_finais, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
+        custo_beneficio = recomendada
+    else:
+        # Recomendada: guiada diretamente pela maior probabilidade prevista pela IA (desempate por IC só em empate exato <= 0.05 p.p.)
+        melhor_prob = max(x["chance_vitoria"] for x in avaliadas_finais)
+        empate_tecnico = [x for x in avaliadas_finais if x["chance_vitoria"] >= melhor_prob - 0.0005]
+        recomendada = min(empate_tecnico, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
 
-    limiar_cb = max(0.0, melhor_prob - 0.10)
-    candidatas_cb = [x for x in avaliadas_finais if x["chance_vitoria"] >= limiar_cb] or [recomendada]
-    custo_beneficio = min(candidatas_cb, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
+        limiar_cb = max(0.0, melhor_prob - 0.10)
+        candidatas_cb = [x for x in avaliadas_finais if x["chance_vitoria"] >= limiar_cb] or [recomendada]
+        custo_beneficio = min(candidatas_cb, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
 
     nome_inimigo = "Inimigo Misto (Todos os perfis)" if inimigo == "misto" else INIMIGOS_PADRAO[inimigo]["nome"]
 
@@ -626,6 +647,8 @@ def simular_divisao(
     for chave, qtd in composicao.items():
         if chave not in BATALHOES:
             raise ValueError(f"Unidade desconhecida: '{chave}'.")
+        if qtd < 0:
+            raise ValueError(f"Quantidade inválida ({qtd}) para '{chave}': use valores >= 0.")
         if qtd > 0:
             limpa[chave] = int(qtd)
 

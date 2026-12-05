@@ -2,6 +2,12 @@
 import math
 import random
 import sys
+from pathlib import Path
+
+# Permite rodar o arquivo diretamente de qualquer pasta (sem precisar de PYTHONPATH=.)
+RAIZ_PROJETO = str(Path(__file__).resolve().parent.parent)
+if RAIZ_PROJETO not in sys.path:
+    sys.path.insert(0, RAIZ_PROJETO)
 
 from dataset.Combate import simular_batalha
 

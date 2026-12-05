@@ -46,6 +46,10 @@ class TestBatalhoes(unittest.TestCase):
             stats_divisao({"engenharia": 1})  # sem batalhão de combate
         with self.assertRaises(ValueError):
             stats_divisao({"infantaria": 5, "engenharia": 2})  # suporte repetido
+        with self.assertRaises(ValueError):
+            terreno_efetivo({"infantaria": 5}, "oceano")  # terreno inválido
+        with self.assertRaises(ValueError):
+            simular_divisao({"infantaria": 5, "tanque_medio": -2})  # quantidade negativa
 
     def test_terreno_e_bonus_forte(self):
         # Fuzileiros no pântano (-40% base + 30% fuzileiros = 0.90) vs Infantaria (0.60)
@@ -249,6 +253,14 @@ class TestOtimizadorEAPI(unittest.TestCase):
             terreno="floresta", def_cas_support=1, inimigo="infantaria_entrincheirada", largura_combate=30
         )
         self.assertEqual(res["recomendada"]["composicao_detalhada"].get("antiaerea_suporte"), 1)
+
+    def test_orcamento_apertado_com_largura_alta_e_nivel_3(self):
+        # Largura 40 + Nível III com teto de 1000 IC: deve reduzir largura automaticamente para respeitar o orçamento
+        res = otimizar_divisao(
+            terreno="planicie", largura_combate=40, atk_nivel=3, orcamento_ic=1000, inimigo="infantaria_artilharia"
+        )
+        self.assertLessEqual(res["recomendada"]["status"]["custo_ic"], 1000)
+        self.assertLessEqual(res["custo_beneficio"]["status"]["custo_ic"], 1000)
 
     def test_api_endpoints(self):
         client = TestClient(app)
