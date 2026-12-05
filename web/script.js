@@ -25,6 +25,24 @@ const composicaoManual = {
     reconhecimento: 0,
 };
 
+// Composição da Divisão Inimiga Personalizada (começa com uma base leve comum da IA: 6 Infantaria)
+const composicaoInimiga = {
+    infantaria: 6,
+    motorizada: 0,
+    alpinistas: 0,
+    fuzileiros: 0,
+    artilharia: 0,
+    antitanque: 0,
+    tanque_leve: 0,
+    tanque_medio: 0,
+    tanque_pesado: 0,
+    engenharia: 0,
+    artilharia_suporte: 0,
+    antiaerea_suporte: 0,
+    antitanque_suporte: 0,
+    reconhecimento: 0,
+};
+
 const UNIDADES_COMBATE_META = [
     { chave: 'infantaria', nome: 'Infantaria', largura: 2, icone: '🪖' },
     { chave: 'motorizada', nome: 'Motorizada', largura: 2, icone: '🚚' },
@@ -68,11 +86,14 @@ const LIMITE_FORTE_BASE = {
 };
 
 const ENTRINCHEIRAMENTO_PADRAO = {
+    infantaria_basica_ia: 5,
+    infantaria_padrao_1936: 5,
     infantaria_artilharia: 12,
     infantaria_entrincheirada: 15,
     defesa_antitanque: 15,
     blindada: 8,
-    misto: 12,
+    misto: 10,
+    personalizado: 5,
 };
 
 async function carregarOpcoesTooltip() {
@@ -327,8 +348,112 @@ function atualizarPreviewManual() {
         results.classList.add('hidden');
         const emptyState = document.getElementById('empty-state');
         emptyState.classList.remove('hidden');
-        emptyState.innerHTML = 'Divisão alterada — clique em <strong>Simular Batalha (IA)</strong> para recalcular a chance de vitória e os stats.';
+        emptyState.innerHTML = appModo === 'simulador'
+            ? 'Divisão alterada — clique em <strong>Simular Batalha (IA)</strong> para recalcular a chance de vitória e os stats.'
+            : 'Divisão inimiga alterada — clique em <strong>Gerar Template Ideal</strong> para recalcular.';
     }
+}
+
+// Construtor de Divisão Inimiga Personalizada
+function inicializarConstrutorInimigo() {
+    const combatGrid = document.getElementById('enemy-combat-inputs');
+    const supportGrid = document.getElementById('enemy-support-inputs');
+    if (!combatGrid || !supportGrid) return;
+
+    combatGrid.innerHTML = '';
+    UNIDADES_COMBATE_META.forEach(u => {
+        const div = document.createElement('div');
+        div.className = 'unit-counter-item';
+        div.innerHTML = `
+            <span class="unit-counter-name" title="${u.nome} (largura ${u.largura})">${u.icone} ${u.nome}</span>
+            <div class="unit-counter-controls">
+                <button type="button" class="qty-btn" onclick="alterarUnidadeInimiga('${u.chave}', -1)">-</button>
+                <span class="qty-val" id="enemy-qty-${u.chave}">${composicaoInimiga[u.chave]}</span>
+                <button type="button" class="qty-btn" onclick="alterarUnidadeInimiga('${u.chave}', 1)">+</button>
+            </div>
+        `;
+        combatGrid.appendChild(div);
+    });
+
+    supportGrid.innerHTML = '';
+    UNIDADES_SUPORTE_META.forEach(s => {
+        const label = document.createElement('label');
+        label.className = 'support-check-item';
+        const checked = composicaoInimiga[s.chave] ? 'checked' : '';
+        label.innerHTML = `
+            <input type="checkbox" id="enemy-sup-${s.chave}" ${checked} onchange="alterarSuporteInimigo('${s.chave}', this.checked)">
+            <span>${s.nome}</span>
+        `;
+        supportGrid.appendChild(label);
+    });
+
+    atualizarContadorInimigo();
+}
+
+function calcularTotaisInimigos() {
+    let largura = 0;
+    let batalhoes = 0;
+    UNIDADES_COMBATE_META.forEach(u => {
+        const q = composicaoInimiga[u.chave] || 0;
+        batalhoes += q;
+        largura += q * u.largura;
+    });
+    return { largura, batalhoes };
+}
+
+function alterarUnidadeInimiga(chave, delta) {
+    const atual = composicaoInimiga[chave] || 0;
+    const novo = atual + delta;
+    if (novo < 0) return;
+
+    const meta = UNIDADES_COMBATE_META.find(u => u.chave === chave);
+    const { largura, batalhoes } = calcularTotaisInimigos();
+    if (delta > 0 && (largura + meta.largura > 40 || batalhoes + 1 > 25)) {
+        return;
+    }
+
+    composicaoInimiga[chave] = novo;
+    const el = document.getElementById(`enemy-qty-${chave}`);
+    if (el) el.textContent = novo;
+    atualizarContadorInimigo();
+    atualizarPreviewManual();
+}
+
+function alterarSuporteInimigo(chave, ativo) {
+    composicaoInimiga[chave] = ativo ? 1 : 0;
+    atualizarPreviewManual();
+}
+
+function atualizarContadorInimigo() {
+    const el = document.getElementById('enemy-counter');
+    if (!el) return;
+    const { largura, batalhoes } = calcularTotaisInimigos();
+    el.textContent = `Largura: ${largura}/40 • ${batalhoes}/25`;
+}
+
+function aplicarBaseInimiga(template) {
+    Object.keys(composicaoInimiga).forEach(chave => {
+        composicaoInimiga[chave] = template[chave] || 0;
+    });
+    UNIDADES_COMBATE_META.forEach(u => {
+        const el = document.getElementById(`enemy-qty-${u.chave}`);
+        if (el) el.textContent = composicaoInimiga[u.chave];
+    });
+    UNIDADES_SUPORTE_META.forEach(s => {
+        const cb = document.getElementById(`enemy-sup-${s.chave}`);
+        if (cb) cb.checked = Boolean(composicaoInimiga[s.chave]);
+    });
+    atualizarContadorInimigo();
+    atualizarPreviewManual();
+}
+
+function atualizarModoInimigo() {
+    const inimigo = document.getElementById('inimigo').value;
+    const builder = document.getElementById('enemy-builder');
+    if (builder) {
+        builder.classList.toggle('hidden', inimigo !== 'personalizado');
+    }
+    atualizarEntrincheiramentoPadrao();
 }
 
 // Controles de Terreno, Forte, Planejamento, Entrincheiramento e Suprimento
@@ -600,10 +725,21 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         }
     }
 
+    const inimigoSelecionado = document.getElementById('inimigo').value;
+    if (inimigoSelecionado === 'personalizado') {
+        const { batalhoes: batInimigo } = calcularTotaisInimigos();
+        if (batInimigo === 0) {
+            errorBox.textContent = 'Adicione pelo menos 1 batalhão de combate na Divisão Inimiga Personalizada.';
+            errorBox.classList.remove('hidden');
+            return;
+        }
+    }
+
     const basePayload = {
         terreno: document.getElementById('terreno').value,
         rio: document.getElementById('rio').value,
-        inimigo: document.getElementById('inimigo').value,
+        inimigo: inimigoSelecionado,
+        composicao_inimiga: inimigoSelecionado === 'personalizado' ? { ...composicaoInimiga } : null,
         fort_level: fortLevel,
         permitir_fortes_avancados: document.getElementById('permitir_fortes_avancados').checked,
         direcoes_ataque: parseInt(document.getElementById('direcoes_ataque').value, 10),
@@ -681,4 +817,6 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
 carregarOpcoesTooltip();
 inicializarTooltipsTerreno();
 inicializarConstrutorManual();
+inicializarConstrutorInimigo();
+atualizarModoInimigo();
 atualizarLimiteForte();

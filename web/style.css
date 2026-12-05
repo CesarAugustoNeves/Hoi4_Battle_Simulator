@@ -204,6 +204,22 @@ header p {
     height: 15px;
 }
 
+.enemy-builder {
+    border-color: rgba(239, 83, 80, 0.45);
+    background-color: rgba(45, 22, 22, 0.55);
+}
+
+.enemy-counter {
+    color: #ef9a9a;
+}
+
+.enemy-quick-presets {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
 .dashboard {
     display: grid;
     grid-template-columns: 1fr 2fr;

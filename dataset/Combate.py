@@ -1,11 +1,24 @@
-FATOR_CALIBRACAO_DEFESA = 0.3
-DANO_MAXIMO_POR_TURNO = 60
-
-# Constantes extraídas de common/defines/00_defines.lua do HOI4:
+# Constantes oficiais extraídas de common/defines/00_defines.lua do HOI4:
+BASE_CHANCE_TO_AVOID_HIT = 0.90                # 90% de esquiva enquanto há Defesa/Breakthrough (10% de acerto)
+CHANCE_TO_AVOID_HIT_AT_NO_DEF = 0.60           # 60% de esquiva para ataques excedentes (40% de acerto — 4x mais dano)
+CHANCE_ACERTO_DEFENDIDO = 1.0 - BASE_CHANCE_TO_AVOID_HIT          # 0.10
+CHANCE_ACERTO_EXCEDENTE = 1.0 - CHANCE_TO_AVOID_HIT_AT_NO_DEF     # 0.40
+DIG_IN_FACTOR = 0.02                           # +2% de ataque e defesa por ponto de entrincheiramento
 AIR_SUPPORT_BASE = 0.25                        # Bônus base de CAS no combate terrestre (+25%)
 ENEMY_AIR_SUPERIORITY_IMPACT = 0.35            # Impacto máximo do domínio aéreo/CAS inimigo na resistência (-35%)
 ANTI_AIR_MAX_REDUCTION = 0.75                  # Redução máxima do impacto aéreo inimigo com Antiaérea (-75%)
 PLANNING_MAX = 0.30                            # Bônus base máximo da barra de planejamento (+30%)
+
+
+def _calcular_acertos_hoi4(ataque_efetivo, defesa_ou_breakthrough):
+    """
+    Fórmula oficial de acertos do Hearts of Iron IV (00_defines.lua):
+      - Cada ponto de ataque bloqueado por Defesa/Breakthrough tem 10% de chance de acerto;
+      - Cada ponto de ataque excedente (sem defesa restante) tem 40% de chance de acerto (4x mais dano).
+    """
+    bloqueado = min(ataque_efetivo, defesa_ou_breakthrough)
+    excedente = max(0.0, ataque_efetivo - defesa_ou_breakthrough)
+    return (bloqueado * CHANCE_ACERTO_DEFENDIDO) + (excedente * CHANCE_ACERTO_EXCEDENTE)
 
 
 def simular_batalha(
@@ -18,8 +31,9 @@ def simular_batalha(
     # Redução do impacto do CAS inimigo via Antiaérea (até 75%, conforme 00_defines.lua)
     reducao_aa = min(ANTI_AIR_MAX_REDUCTION, atk_air_attack * 0.05) if atk_air_attack > 0 else 0.0
 
-    # Bônus da barra de planejamento do atacante (0% a +30% base; aplica em ataque e breakthrough no HOI4)
+    # Bônus de planejamento do atacante (0% a +30%) e entrincheiramento do defensor (+2%/ponto em ataque e defesa)
     bonificacao_planejamento = 1.0 + max(0.0, min(PLANNING_MAX, atk_planning))
+    bonificacao_entrincheiramento = 1.0 + (max(0.0, def_entrenchment) * DIG_IN_FACTOR)
 
     # Poder ofensivo de cada lado usando a regra real de hardness do HOI4:
     # ataque contra alvo = soft_attack * (1 - hardness_alvo) + hard_attack * hardness_alvo
@@ -31,30 +45,32 @@ def simular_batalha(
     def_base = (def_soft_attack * (1.0 - atk_hardness)) + (def_hard_attack * atk_hardness)
 
     atk_efetivo = atk_base * terrain_mod * penalidade_fortes * atk_supply * bonificacao_cas_atk * bonificacao_planejamento
-    def_efetivo = def_base * def_supply * bonificacao_cas_def
+    def_efetivo = def_base * def_supply * bonificacao_entrincheiramento * bonificacao_cas_def
 
-    # Poder de resistência de cada lado (terreno, planejamento e CAS inimigo afetam o breakthrough do atacante)
+    # Defesa do defensor e Breakthrough do atacante com modificadores oficiais
     penalidade_ar_atk = (1.0 - ENEMY_AIR_SUPERIORITY_IMPACT * (1.0 - reducao_aa)) if def_cas_support == 1 else 1.0
-    def_resistencia = def_defense * (1 + (def_entrenchment * 0.02)) * FATOR_CALIBRACAO_DEFESA
-    atk_resistencia = atk_breakthrough * (1 + (atk_hardness * 0.3)) * terrain_mod * penalidade_ar_atk * bonificacao_planejamento
+    def_resistencia = def_defense * bonificacao_entrincheiramento * def_supply
+    atk_resistencia = atk_breakthrough * terrain_mod * atk_supply * penalidade_ar_atk * bonificacao_planejamento
 
     # Blindagem bidirecional (Armor vs Piercing nos dois lados):
-    # - Atacante blindado não perfurado causa +50% de dano
-    # - Defensor blindado não perfurado recebe -50% de dano (torna Antitanque indispensável contra tanques!)
-    multiplicador_dano_tanque = 1.5 if (atk_armor > def_piercing and atk_hardness > 0.3) else 1.0
-    penalidade_blindagem_defensor = 0.5 if (def_armor > atk_piercing and def_hardness > 0.3) else 1.0
+    # Divisão blindada não perfurada causa +50% de dano de organização e recebe -50% de dano
+    atk_blindado_nao_perfurado = atk_armor > def_piercing and atk_hardness > 0.3
+    def_blindado_nao_perfurado = def_armor > atk_piercing and def_hardness > 0.3
 
-    # Dano por turno
-    dano_no_defensor = (
-        (atk_efetivo / max(0.1, atk_efetivo + def_resistencia))
-        * DANO_MAXIMO_POR_TURNO
-        * multiplicador_dano_tanque
-        * penalidade_blindagem_defensor
-    )
-    dano_no_atacante = (def_efetivo / max(0.1, def_efetivo + atk_resistencia)) * DANO_MAXIMO_POR_TURNO
+    multiplicador_dano_tanque = 1.5 if atk_blindado_nao_perfurado else 1.0
+    penalidade_blindagem_atacante = 0.5 if atk_blindado_nao_perfurado else 1.0
+    penalidade_blindagem_defensor = 0.5 if def_blindado_nao_perfurado else 1.0
+    multiplicador_dano_defensor = 1.5 if def_blindado_nao_perfurado else 1.0
 
-    turnos_defensor = def_org / max(0.1, dano_no_defensor)
-    turnos_atacante = atk_org / max(0.1, dano_no_atacante)
+    # Acertos esperados por turno usando a fórmula oficial do HOI4 (10% bloqueado / 40% excedente)
+    acertos_no_defensor = _calcular_acertos_hoi4(atk_efetivo, def_resistencia)
+    acertos_no_atacante = _calcular_acertos_hoi4(def_efetivo, atk_resistencia)
+
+    dano_no_defensor = acertos_no_defensor * multiplicador_dano_tanque * penalidade_blindagem_defensor
+    dano_no_atacante = acertos_no_atacante * multiplicador_dano_defensor * penalidade_blindagem_atacante
+
+    turnos_defensor = def_org / max(0.01, dano_no_defensor)
+    turnos_atacante = atk_org / max(0.01, dano_no_atacante)
 
     victory = 1 if turnos_defensor < turnos_atacante else 0
 

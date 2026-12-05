@@ -49,7 +49,14 @@ TerrenoLiteral = Literal[
 ]
 RioLiteral = Literal["nenhum", "pequeno", "grande"]
 InimigoLiteral = Literal[
-    "infantaria_entrincheirada", "infantaria_artilharia", "defesa_antitanque", "blindada", "misto"
+    "infantaria_basica_ia",
+    "infantaria_padrao_1936",
+    "infantaria_entrincheirada",
+    "infantaria_artilharia",
+    "defesa_antitanque",
+    "blindada",
+    "misto",
+    "personalizado",
 ]
 
 
@@ -70,6 +77,7 @@ class OtimizacaoRequest(BaseModel):
     atk_nivel: Literal[1, 2, 3] = 1
     def_nivel: Literal[1, 2, 3] = 1
     inimigo: InimigoLiteral = "infantaria_artilharia"
+    composicao_inimiga: Optional[Dict[str, int]] = None
 
 
 class SimulacaoManualRequest(BaseModel):
@@ -88,6 +96,7 @@ class SimulacaoManualRequest(BaseModel):
     atk_nivel: Literal[1, 2, 3] = 1
     def_nivel: Literal[1, 2, 3] = 1
     inimigo: InimigoLiteral = "infantaria_artilharia"
+    composicao_inimiga: Optional[Dict[str, int]] = None
 
 
 class CenarioRequest(BaseModel):
@@ -134,7 +143,12 @@ def opcoes():
     inimigos["misto"] = {
         "nome": "Inimigo Misto (Geral)",
         "descricao": "Otimiza considerando a média contra todos os perfis defensivos.",
-        "entrenchment": 12,
+        "entrenchment": 10,
+    }
+    inimigos["personalizado"] = {
+        "nome": "Personalizado (Montar Divisão Inimiga)",
+        "descricao": "Monte uma estimativa da divisão defensora inimiga (batalhões e suportes).",
+        "entrenchment": 5,
     }
     return {
         "limites": {
@@ -173,6 +187,7 @@ def api_otimizar(req: OtimizacaoRequest):
             atk_nivel=req.atk_nivel,
             def_nivel=req.def_nivel,
             inimigo=req.inimigo,
+            composicao_inimiga=req.composicao_inimiga,
         )
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
@@ -197,6 +212,7 @@ def api_simular(req: SimulacaoManualRequest):
             atk_nivel=req.atk_nivel,
             def_nivel=req.def_nivel,
             inimigo=req.inimigo,
+            composicao_inimiga=req.composicao_inimiga,
         )
     except ValueError as err:
         raise HTTPException(status_code=400, detail=str(err)) from err

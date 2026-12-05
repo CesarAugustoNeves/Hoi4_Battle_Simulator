@@ -102,6 +102,11 @@ class TestCombateEPrevisao(unittest.TestCase):
         at_vs_hard = simular_batalha(**{**self.cenario, "atk_soft_attack": 20.0, "atk_hard_attack": 200.0, "def_hardness": 0.8})
         self.assertGreater(at_vs_hard["atk_efetivo"], at_vs_soft["atk_efetivo"])
 
+        # Fórmula oficial 00_defines.lua: ataques acima da defesa causam 4x mais dano (40% vs 10%)
+        sem_excedente = simular_batalha(**{**self.cenario, "atk_soft_attack": 100.0, "atk_hard_attack": 0.0, "def_hardness": 0.0, "def_defense": 300.0, "terrain_mod": 1.0, "atk_supply": 1.0, "def_supply": 1.0, "def_entrenchment": 0, "cas_support": 0, "atk_armor": 0.0})
+        com_excedente = simular_batalha(**{**self.cenario, "atk_soft_attack": 100.0, "atk_hard_attack": 0.0, "def_hardness": 0.0, "def_defense": 0.0, "terrain_mod": 1.0, "atk_supply": 1.0, "def_supply": 1.0, "def_entrenchment": 0, "cas_support": 0, "atk_armor": 0.0})
+        self.assertAlmostEqual(com_excedente["dano_no_defensor"], sem_excedente["dano_no_defensor"] * 4.0, places=4)
+
     def test_planejamento_aumenta_ataque_e_breakthrough(self):
         sem_plano = simular_batalha(**self.cenario)
         com_plano = simular_batalha(**{**self.cenario, "atk_planning": 0.30})
@@ -287,6 +292,43 @@ class TestOtimizadorEAPI(unittest.TestCase):
         inf_pant = simular_divisao({"infantaria": 12, "artilharia": 2, "engenharia": 1}, terreno="pantano", inimigo="infantaria_entrincheirada")
         fuz_pant = simular_divisao({"fuzileiros": 12, "artilharia": 2, "engenharia": 1}, terreno="pantano", inimigo="infantaria_entrincheirada")
         self.assertGreater(fuz_pant["resultado"]["chance_vitoria"], inf_pant["resultado"]["chance_vitoria"])
+
+    def test_inimigo_personalizado_e_presets_ia(self):
+        # Preset fraco da IA (6 Inf) deve ser muito mais fácil de vencer do que 9 Inf + Eng entrincheirada
+        comp_9_1 = {"infantaria": 9, "artilharia": 1, "engenharia": 1, "artilharia_suporte": 1}
+        vs_ia = simular_divisao(comp_9_1, terreno="floresta", inimigo="infantaria_basica_ia")
+        vs_entr = simular_divisao(comp_9_1, terreno="floresta", inimigo="infantaria_entrincheirada")
+        self.assertGreater(vs_ia["resultado"]["chance_vitoria"], vs_entr["resultado"]["chance_vitoria"])
+
+        # Inimigo personalizado no otimizador e no simulador
+        res_otim = otimizar_divisao(
+            terreno="floresta",
+            largura_combate=24,
+            inimigo="personalizado",
+            composicao_inimiga={"infantaria": 6},
+            def_entrenchment=5,
+        )
+        self.assertIn("Personalizado", res_otim["parametros"]["inimigo_nome"])
+        self.assertGreater(res_otim["recomendada"]["chance_vitoria"], 50.0)
+
+        # Inimigo personalizado sem batalhões deve ser rejeitado
+        with self.assertRaises(ValueError):
+            simular_divisao(comp_9_1, terreno="floresta", inimigo="personalizado", composicao_inimiga={})
+
+        # Via API HTTP (/api/simular com inimigo personalizado)
+        client = TestClient(app)
+        r_custom = client.post(
+            "/api/simular",
+            json={
+                "composicao": comp_9_1,
+                "terreno": "floresta",
+                "inimigo": "personalizado",
+                "composicao_inimiga": {"infantaria": 6},
+                "def_entrenchment": 5,
+            },
+        )
+        self.assertEqual(r_custom.status_code, 200)
+        self.assertIn("Personalizado", r_custom.json()["parametros"]["inimigo_nome"])
 
     def test_api_endpoints(self):
         client = TestClient(app)

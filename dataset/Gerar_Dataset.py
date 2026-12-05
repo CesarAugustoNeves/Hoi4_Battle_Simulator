@@ -18,7 +18,7 @@ from backend.batalhoes import (
 random.seed(42)
 
 dados_batalhas = []
-quantidade_batalhas = 15000
+quantidade_batalhas = 25000
 
 
 def sortear_divisao():
@@ -27,44 +27,63 @@ def sortear_divisao():
     pelo menos 1 batalhão de combate, no máximo 25 batalhões, largura até 40
     e de 0 a 5 companhias de suporte (no máximo 1 de cada).
 
-    Combina dois modos para cobrir bem tanto divisões jogáveis quanto casos extremos:
-      - 70% divisões com base de infantaria/forças especiais ou blindados (organização
-        realista e chance real de vir sem antitanque, ativando a mecânica de blindagem);
-      - 30% subconjunto aleatório livre de 1 a 4 tipos de combate.
+    Combina três perfis para cobrir bem desde divisões básicas da IA (ex.: 6 Inf, 9 Inf)
+    até divisões completas de infantaria/blindados e casos extremos:
+      - 35% divisões leves/padrão de infantaria ou especialistas (largura 8–24, 0–2 suportes);
+      - 45% divisões completas com base de infantaria, blindados ou mista (largura até 40);
+      - 20% subconjunto aleatório livre de 1 a 4 tipos de combate.
     """
     tipos = list(BATALHOES_COMBATE)
     inf_base = ["infantaria", "motorizada", "alpinistas", "fuzileiros"]
     tanque_base = ["tanque_leve", "tanque_medio", "tanque_pesado"]
-
-    if random.random() < 0.7:
-        # Escolhe uma base com organização (infantaria/especialistas, blindados ou ambos)
-        modo = random.choice(["inf", "inf", "tanque", "mista"])
-        if modo == "inf":
-            base = [random.choice(inf_base)]
-        elif modo == "tanque":
-            base = [random.choice(tanque_base)]
-        else:
-            base = [random.choice(inf_base), random.choice(tanque_base)]
-        extras = [t for t in tipos if t not in base]
-        qtd_extras = random.randint(0, min(2, len(extras)))
-        tipos_ativos = base + random.sample(extras, qtd_extras)
-    else:
-        qtd_tipos = random.randint(1, min(4, len(tipos)))
-        tipos_ativos = random.sample(tipos, qtd_tipos)
-
-    while True:
-        divisao = {tipo: 0 for tipo in tipos}
-        for tipo in tipos_ativos:
-            maximo = min(MAX_BATALHOES, LARGURA_MAXIMA // int(BATALHOES_COMBATE[tipo]["largura"]))
-            divisao[tipo] = random.randint(1, maximo)
-        total = sum(divisao.values())
-        largura = sum(BATALHOES_COMBATE[tipo]["largura"] * qtd for tipo, qtd in divisao.items())
-        if 0 < total <= MAX_BATALHOES and largura <= LARGURA_MAXIMA:
-            break
-
-    # Adiciona de 0 até todas as companhias de suporte disponíveis (largura 0, máx. 1 de cada)
     suportes_disponiveis = list(COMPANHIAS_SUPORTE)
-    qtd_suportes = random.randint(0, len(suportes_disponiveis))
+
+    r = random.random()
+    if r < 0.35:
+        # Divisão leve/padrão de infantaria ou forças especiais (ex.: 6 Inf, 9 Inf, 9/1, 7/2)
+        base = [random.choice(inf_base)]
+        if random.random() < 0.55:
+            base.append(random.choice(["artilharia", "antitanque"]))
+        largura_alvo = random.randint(8, 24)
+        while True:
+            divisao = {tipo: 0 for tipo in tipos}
+            for tipo in base:
+                w = int(BATALHOES_COMBATE[tipo]["largura"])
+                maximo = max(1, min(MAX_BATALHOES, largura_alvo // w))
+                divisao[tipo] = random.randint(1, maximo)
+            total = sum(divisao.values())
+            largura = sum(BATALHOES_COMBATE[tipo]["largura"] * qtd for tipo, qtd in divisao.items())
+            if 0 < total <= MAX_BATALHOES and largura <= largura_alvo:
+                break
+        qtd_suportes = random.randint(0, 2)
+    else:
+        if r < 0.80:
+            # Divisão completa com base de infantaria, blindados ou mista
+            modo = random.choice(["inf", "inf", "tanque", "mista"])
+            if modo == "inf":
+                base = [random.choice(inf_base)]
+            elif modo == "tanque":
+                base = [random.choice(tanque_base)]
+            else:
+                base = [random.choice(inf_base), random.choice(tanque_base)]
+            extras = [t for t in tipos if t not in base]
+            qtd_extras = random.randint(0, min(2, len(extras)))
+            tipos_ativos = base + random.sample(extras, qtd_extras)
+        else:
+            qtd_tipos = random.randint(1, min(4, len(tipos)))
+            tipos_ativos = random.sample(tipos, qtd_tipos)
+
+        while True:
+            divisao = {tipo: 0 for tipo in tipos}
+            for tipo in tipos_ativos:
+                maximo = min(MAX_BATALHOES, LARGURA_MAXIMA // int(BATALHOES_COMBATE[tipo]["largura"]))
+                divisao[tipo] = random.randint(1, maximo)
+            total = sum(divisao.values())
+            largura = sum(BATALHOES_COMBATE[tipo]["largura"] * qtd for tipo, qtd in divisao.items())
+            if 0 < total <= MAX_BATALHOES and largura <= LARGURA_MAXIMA:
+                break
+        qtd_suportes = random.randint(0, len(suportes_disponiveis))
+
     for sup in random.sample(suportes_disponiveis, qtd_suportes):
         divisao[sup] = 1
 
@@ -100,13 +119,14 @@ for i in range(quantidade_batalhas):
     def_armor = round(dfs["armor"], 2)
     def_hardness = round(dfs["hardness"], 2)
     def_piercing = round(dfs["piercing"], 2)
-    def_entrenchment = random.randint(0, 25)
+    # Cobre desde divisões em movimento (0) e IA padrão sem engenharia (5) até fortificadas/Grand Battleplan (15-25)
+    def_entrenchment = random.choice([0, 0, 2, 5, 5, 8, 10, 12, 15, 20, 25])
     def_supply = round(random.uniform(0.3, 1.0), 2)
 
     # Atributos do Campo de Batalha
     terreno = random.choice(list(TERRENOS))  # Todos os 8 terrenos oficiais do HOI4
-    rio = random.choice(["nenhum", "nenhum", "nenhum", "pequeno", "grande"])  # Sem rio, Rio Pequeno (-30%) ou Rio Grande (-60%)
-    fort_level = random.choice([0, 0, 0, 1, 2, 3, 5, 10])  # Maioria das batalhas sem forte
+    rio = random.choice(["nenhum", "nenhum", "nenhum", "nenhum", "pequeno", "grande"])  # Sem rio, Rio Pequeno (-30%) ou Rio Grande (-60%)
+    fort_level = random.choice([0, 0, 0, 0, 0, 1, 2, 3, 5, 10])  # Metade linha aberta (0), metade fortes 1-10
     terrain_mod = round(terreno_efetivo(divisao_atacante, terreno, fort_level=fort_level, rio=rio), 3)
     cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do atacante presente
     def_cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do defensor presente

@@ -140,13 +140,41 @@
 
                     <div class="form-group">
                         <label for="inimigo">Inimigo Alvo (Defensor)</label>
-                        <select id="inimigo" name="inimigo" onchange="atualizarEntrincheiramentoPadrao()">
+                        <select id="inimigo" name="inimigo" onchange="atualizarModoInimigo()">
+                            <option value="infantaria_basica_ia">Infantaria Básica / IA (6 Inf)</option>
+                            <option value="infantaria_padrao_1936">Infantaria Padrão 1936 (9 Inf + Recon)</option>
+                            <option value="infantaria_entrincheirada">Infantaria Entrincheirada (9 Inf + Eng)</option>
                             <option value="infantaria_artilharia" selected>Infantaria + Artilharia (7/2)</option>
-                            <option value="infantaria_entrincheirada">Infantaria Entrincheirada</option>
                             <option value="defesa_antitanque">Defesa Antitanque</option>
                             <option value="blindada">Divisão Blindada Pesada</option>
                             <option value="misto">Inimigo Misto (Média Geral)</option>
+                            <option value="personalizado">🛠️ Personalizado (Montar Divisão Inimiga)</option>
                         </select>
+                    </div>
+
+                    <!-- Construtor de Divisão Inimiga Personalizada (visível quando inimigo == 'personalizado') -->
+                    <div id="enemy-builder" class="manual-builder enemy-builder hidden">
+                        <div class="builder-header">
+                            <label style="margin: 0;">Montar Divisão Inimiga (Estimativa)</label>
+                            <span class="builder-counter enemy-counter" id="enemy-counter">Largura: 12/40 • 6/25</span>
+                        </div>
+                        <span class="field-help">Estime o template do defensor inimigo ou comece de uma base rápida da IA</span>
+
+                        <div class="enemy-quick-presets">
+                            <button type="button" class="preset-btn" onclick="aplicarBaseInimiga({ infantaria: 6 })">6 Inf (IA)</button>
+                            <button type="button" class="preset-btn" onclick="aplicarBaseInimiga({ infantaria: 9, reconhecimento: 1 })">9 Inf + Recon</button>
+                            <button type="button" class="preset-btn" onclick="aplicarBaseInimiga({ infantaria: 9, engenharia: 1 })">9 Inf + Eng</button>
+                            <button type="button" class="preset-btn" onclick="aplicarBaseInimiga({})">Zerar</button>
+                        </div>
+
+                        <div class="unit-counter-grid" id="enemy-combat-inputs">
+                            <!-- Gerado via JS -->
+                        </div>
+
+                        <div class="support-checks-title">Companhias de Suporte Inimigas (máx. 5, largura 0)</div>
+                        <div class="support-checks-grid" id="enemy-support-inputs">
+                            <!-- Gerado via JS -->
+                        </div>
                     </div>
 
                     <div class="form-group">
@@ -184,7 +212,7 @@
                             <input type="range" id="def_entrenchment" name="def_entrenchment" min="0" max="25" step="1" value="12" oninput="atualizarEntrincheiramento(this.value)">
                             <div class="supply-presets">
                                 <button type="button" class="preset-btn" onclick="definirEntrincheiramento(0)">0</button>
-                                <button type="button" class="preset-btn" onclick="definirEntrincheiramento(8)">8</button>
+                                <button type="button" class="preset-btn" onclick="definirEntrincheiramento(5)">5</button>
                                 <button type="button" class="preset-btn active" onclick="definirEntrincheiramento(12)">12</button>
                                 <button type="button" class="preset-btn" onclick="definirEntrincheiramento(25)">25</button>
                             </div>

@@ -12,7 +12,7 @@ Hoi4_Battle_Simulator/
 │   ├── GerarStatus.py              # Extrai stats reais (Níveis I, II e III) dos arquivos do HOI4
 │   ├── status_base_hoi4.csv        # Tabela de batalhões de combate e companhias de suporte
 │   ├── Combate.py                  # Motor matemático de simulação de batalhas
-│   ├── Gerar_Dataset.py            # Gera 15.000 batalhas balanceadas para treino
+│   ├── Gerar_Dataset.py            # Gera 25.000 batalhas balanceadas para treino
 │   └── dataset_treinamento_ia.csv  # Dataset único usado pelos notebooks de análise e ML
 ├── data analysis/
 │   ├── analise_exploratoria.ipynb  # Análise exploratória dos dados
@@ -48,7 +48,7 @@ Hoi4_Battle_Simulator/
 * **Todos os 8 Terrenos Terrestres Oficiais (`common/terrain/00_terrain.txt`):**
   `Planície` (0%, máx. forte 5), `Deserto` (0%, atrito 15%, máx. forte 4), `Floresta` (-15%, máx. forte 4), `Colina` (-25%, máx. forte 5), `Urbano` (-30%, máx. forte 5), `Selva` (-30%, atrito 20%, máx. forte 3), `Pântano` (-40%, atrito 35%, máx. forte 3) e `Montanha` (-50%, atrito 30%, máx. forte 4).
 * **Mecânicas de Combate (`00_defines.lua`):**
-  `Fortificações` (limite natural por terreno + opção avançada até 10), `Múltiplas Direções de Ataque` (-1 forte efetivo por direção extra), `Rio Pequeno` (-30%) e `Rio Grande` (-60%), `Barra de Planejamento` (0% a +30% ataque e breakthrough), `Entrincheiramento Inimigo` (0–25), `CAS Aliado e Inimigo`, `Logística/Suprimento` (30%–100%), `Orçamento Industrial (IC)` e **Simulador Manual (1×1)**.
+  `Fortificações` (limite natural por terreno + opção avançada até 10), `Múltiplas Direções de Ataque` (-1 forte efetivo por direção extra), `Rio Pequeno` (-30%) e `Rio Grande` (-60%), `Barra de Planejamento` (0% a +30% ataque e breakthrough), `Entrincheiramento Inimigo` (0–25), `CAS Aliado e Inimigo`, `Logística/Suprimento` (30%–100%), `Orçamento Industrial (IC)`, **Divisão Inimiga Personalizada** e **Simulador Manual (1×1)**.
 
 ---
 

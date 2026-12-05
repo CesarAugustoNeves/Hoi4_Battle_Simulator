@@ -31,8 +31,22 @@ from backend.prever import prever_lote
 
 # Perfis padrão de divisões defensoras contra as quais otimizamos/simulamos o ataque.
 INIMIGOS_PADRAO = {
+    "infantaria_basica_ia": {
+        "nome": "Infantaria Básica / IA (6 Inf)",
+        "descricao": "Divisão leve comum da IA do jogo (6 Infantaria, sem suportes), entrincheiramento baixo (5).",
+        "composicao": {"infantaria": 6},
+        "entrenchment": 5,
+        "supply": 1.0,
+    },
+    "infantaria_padrao_1936": {
+        "nome": "Infantaria Padrão 1936 (9 Inf + Recon)",
+        "descricao": "Template histórico típico da IA em 1936–39 (ex.: Polônia — 9 Infantaria + Reconhecimento, sem Engenharia).",
+        "composicao": {"infantaria": 9, "reconhecimento": 1},
+        "entrenchment": 5,
+        "supply": 1.0,
+    },
     "infantaria_entrincheirada": {
-        "nome": "Infantaria Entrincheirada",
+        "nome": "Infantaria Entrincheirada (9 Inf + Eng)",
         "descricao": "Linha defensiva clássica (9 Infantaria + Engenharia), alta defesa e organização, baixo piercing.",
         "composicao": {"infantaria": 9, "engenharia": 1},
         "entrenchment": 15,
@@ -62,6 +76,30 @@ INIMIGOS_PADRAO = {
 }
 
 
+def _validar_composicao(composicao, rotulo="divisão"):
+    """Valida e limpa um dicionário de composição de batalhões/suportes."""
+    if not composicao or not isinstance(composicao, dict):
+        raise ValueError(f"Informe pelo menos 1 batalhão de combate para a {rotulo}.")
+
+    limpa = {}
+    for chave, qtd in composicao.items():
+        if chave not in BATALHOES:
+            raise ValueError(f"Unidade desconhecida na {rotulo}: '{chave}'.")
+        if qtd < 0:
+            raise ValueError(f"Quantidade inválida ({qtd}) para '{chave}' na {rotulo}: use valores >= 0.")
+        if qtd > 0:
+            limpa[chave] = int(qtd)
+
+    st = stats_divisao(limpa)
+    if st["batalhoes"] > MAX_BATALHOES:
+        raise ValueError(f"A {rotulo} excede o limite de {MAX_BATALHOES} batalhões de combate.")
+    if st["suportes"] > MAX_SUPORTE:
+        raise ValueError(f"A {rotulo} excede o limite de {MAX_SUPORTE} companhias de suporte.")
+    if st["largura"] > LARGURA_MAXIMA:
+        raise ValueError(f"A largura de combate da {rotulo} ({st['largura']}) excede o máximo permitido ({LARGURA_MAXIMA}).")
+    return limpa
+
+
 def _fort_efetivo(fort_level, direcoes_ataque):
     """
     No HOI4, cada direção extra de ataque (flanqueamento) reduz o nível efetivo
@@ -72,14 +110,32 @@ def _fort_efetivo(fort_level, direcoes_ataque):
     return max(1, int(fort_level) - (int(direcoes_ataque) - 1))
 
 
-def _stats_defensores(inimigo, def_supply=None, def_entrenchment=None, def_nivel=1):
-    """Retorna a lista de dicionários de stats de defensor para um perfil (ou todos no modo 'misto')."""
+def _stats_defensores(inimigo, def_supply=None, def_entrenchment=None, def_nivel=1, composicao_inimiga=None):
+    """Retorna a lista de dicionários de stats de defensor para um perfil, 'misto' ou 'personalizado'."""
+    if inimigo == "personalizado":
+        limpa = _validar_composicao(composicao_inimiga, rotulo="divisão inimiga")
+        s = stats_divisao(limpa, nivel=def_nivel)
+        supply_usado = 1.0 if def_supply is None else round(float(def_supply), 2)
+        entr_usado = 5 if def_entrenchment is None else int(def_entrenchment)
+        return [{
+            "def_defense": round(s["defense"], 2),
+            "def_soft_attack": round(s["soft_attack"], 2),
+            "def_hard_attack": round(s["hard_attack"], 2),
+            "def_org": round(s["org"], 2),
+            "def_armor": round(s["armor"], 2),
+            "def_hardness": round(s["hardness"], 2),
+            "def_piercing": round(s["piercing"], 2),
+            "def_entrenchment": entr_usado,
+            "def_supply": supply_usado,
+        }]
+
     if inimigo == "misto":
         chaves = list(INIMIGOS_PADRAO)
     elif inimigo in INIMIGOS_PADRAO:
         chaves = [inimigo]
     else:
-        raise ValueError(f"Inimigo inválido: '{inimigo}'. Use um de {list(INIMIGOS_PADRAO) + ['misto']}.")
+        validos = list(INIMIGOS_PADRAO) + ["misto", "personalizado"]
+        raise ValueError(f"Inimigo inválido: '{inimigo}'. Use um de {validos}.")
 
     defensores = []
     for chave in chaves:
@@ -99,6 +155,16 @@ def _stats_defensores(inimigo, def_supply=None, def_entrenchment=None, def_nivel
             "def_supply": supply_usado,
         })
     return defensores
+
+
+def _nome_inimigo(inimigo, composicao_inimiga=None):
+    if inimigo == "misto":
+        return "Inimigo Misto (Todos os perfis)"
+    if inimigo == "personalizado":
+        limpa = _validar_composicao(composicao_inimiga, rotulo="divisão inimiga")
+        resumo = ", ".join(_formatar_composicao_lista(limpa))
+        return f"Inimigo Personalizado ({resumo})"
+    return INIMIGOS_PADRAO[inimigo]["nome"]
 
 
 def _montar_cenario(
@@ -482,6 +548,7 @@ def otimizar_divisao(
     orcamento_ic=None,
     atk_nivel=1,
     def_nivel=1,
+    composicao_inimiga=None,
 ):
     """
     Busca a melhor divisão atacante para os parâmetros fornecidos.
@@ -502,7 +569,13 @@ def otimizar_divisao(
     def_supply_val = round(float(def_supply), 2)
     atk_planning_val = round(float(atk_planning), 2)
     fort_ef = _fort_efetivo(fort_level, direcoes_ataque)
-    defensores = _stats_defensores(inimigo, def_supply=def_supply_val, def_entrenchment=def_entrenchment, def_nivel=def_nivel)
+    defensores = _stats_defensores(
+        inimigo,
+        def_supply=def_supply_val,
+        def_entrenchment=def_entrenchment,
+        def_nivel=def_nivel,
+        composicao_inimiga=composicao_inimiga,
+    )
 
     # Fase 1: avalia todas as bases de combate sem companhias de suporte
     bases = _gerar_bases_combate(largura_combate, terreno, rio=rio)
@@ -574,7 +647,7 @@ def otimizar_divisao(
         candidatas_cb = [x for x in avaliadas_finais if x["chance_vitoria"] >= limiar_cb] or [recomendada]
         custo_beneficio = min(candidatas_cb, key=lambda x: (x["stats"]["custo_ic"], -x["chance_vitoria"]))
 
-    nome_inimigo = "Inimigo Misto (Todos os perfis)" if inimigo == "misto" else INIMIGOS_PADRAO[inimigo]["nome"]
+    nome_inimigo = _nome_inimigo(inimigo, composicao_inimiga=composicao_inimiga)
 
     return {
         "parametros": {
@@ -630,10 +703,11 @@ def simular_divisao(
     def_entrenchment=None,
     atk_nivel=1,
     def_nivel=1,
+    composicao_inimiga=None,
 ):
     """
     Modo Simulador Manual (1x1): avalia uma divisão montada diretamente pelo usuário
-    contra o perfil inimigo e condições de combate escolhidos.
+    contra o perfil inimigo (ou divisão inimiga personalizada) e condições escolhidas.
     """
     _validar_parametros_comuns(
         terreno, rio, fort_level, permitir_fortes_avancados, direcoes_ataque,
@@ -641,35 +715,27 @@ def simular_divisao(
         atk_nivel=atk_nivel, def_nivel=def_nivel,
     )
 
-    limpa = {}
-    for chave, qtd in composicao.items():
-        if chave not in BATALHOES:
-            raise ValueError(f"Unidade desconhecida: '{chave}'.")
-        if qtd < 0:
-            raise ValueError(f"Quantidade inválida ({qtd}) para '{chave}': use valores >= 0.")
-        if qtd > 0:
-            limpa[chave] = int(qtd)
-
+    limpa = _validar_composicao(composicao, rotulo="divisão atacante")
     st = stats_divisao(limpa, nivel=atk_nivel)
-    if st["batalhoes"] > MAX_BATALHOES:
-        raise ValueError(f"A divisão excede o limite de {MAX_BATALHOES} batalhões de combate.")
-    if st["suportes"] > MAX_SUPORTE:
-        raise ValueError(f"A divisão excede o limite de {MAX_SUPORTE} companhias de suporte.")
-    if st["largura"] > LARGURA_MAXIMA:
-        raise ValueError(f"A largura de combate ({st['largura']}) excede o máximo permitido ({LARGURA_MAXIMA}).")
 
     atk_supply_val = round(float(atk_supply), 2)
     def_supply_val = round(float(def_supply), 2)
     atk_planning_val = round(float(atk_planning), 2)
     fort_ef = _fort_efetivo(fort_level, direcoes_ataque)
-    defensores = _stats_defensores(inimigo, def_supply=def_supply_val, def_entrenchment=def_entrenchment, def_nivel=def_nivel)
+    defensores = _stats_defensores(
+        inimigo,
+        def_supply=def_supply_val,
+        def_entrenchment=def_entrenchment,
+        def_nivel=def_nivel,
+        composicao_inimiga=composicao_inimiga,
+    )
 
     item = _avaliar_candidatas(
         [limpa], defensores, terreno, fort_ef, cas_support, def_cas_support,
         atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
     )[0]
 
-    nome_inimigo = "Inimigo Misto (Todos os perfis)" if inimigo == "misto" else INIMIGOS_PADRAO[inimigo]["nome"]
+    nome_inimigo = _nome_inimigo(inimigo, composicao_inimiga=composicao_inimiga)
 
     return {
         "parametros": {
