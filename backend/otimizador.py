@@ -524,7 +524,9 @@ def otimizar_divisao(
         chave = tuple(sorted(item["composicao"].items()))
         selecionadas_map[chave] = item["composicao"]
 
-    # Fase 2: testa combinações de companhias de suporte (2^5 = 32) nas bases selecionadas
+    # Fase 2: testa combinações de companhias de suporte (2^5 = 32) nas bases selecionadas.
+    # Quando o inimigo tem CAS ativo (def_cas_support == 1), prioriza Companhia Antiaérea
+    # no suporte (doutrina HOI4: reduz até 75% do impacto do CAS inimigo).
     chaves_suporte = list(COMPANHIAS_SUPORTE)
     candidatas_finais = []
     for base_comp in selecionadas_map.values():
@@ -533,6 +535,8 @@ def otimizar_divisao(
             for sup_nome, ativo in zip(chaves_suporte, combo):
                 if ativo:
                     comp[sup_nome] = 1
+            if def_cas_support == 1 and comp.get("antiaerea_suporte", 0) == 0:
+                continue
             if orcamento_ic is not None and stats_divisao(comp, nivel=atk_nivel)["custo_ic"] > orcamento_ic:
                 continue
             candidatas_finais.append(comp)

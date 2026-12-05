@@ -243,6 +243,14 @@ class TestOtimizadorEAPI(unittest.TestCase):
         r_desvantagem = simular_divisao(comp, terreno="floresta", atk_nivel=1, def_nivel=3)
         self.assertGreater(r_vantagem["resultado"]["chance_vitoria"], r_desvantagem["resultado"]["chance_vitoria"])
 
+    def test_cas_inimigo_recomenda_antiaerea_suporte(self):
+        # Com CAS inimigo ativo, o otimizador deve incluir Companhia Antiaérea no suporte
+        res = otimizar_divisao(
+            terreno="planicie", cas_support=1, def_cas_support=1, atk_planning=0.30, largura_combate=30
+        )
+        self.assertEqual(res["recomendada"]["composicao_detalhada"].get("antiaerea_suporte"), 1)
+        self.assertEqual(res["custo_beneficio"]["composicao_detalhada"].get("antiaerea_suporte"), 1)
+
     def test_api_endpoints(self):
         client = TestClient(app)
 
