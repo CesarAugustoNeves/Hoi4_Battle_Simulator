@@ -178,8 +178,9 @@ def _montar_cenario(
     atk_planning=0.0,
     rio="nenhum",
     atk_nivel=1,
+    air_superiority=0.0,
 ):
-    """Converte uma composição de divisão + contexto de batalha nas 23 features do modelo."""
+    """Converte uma composição de divisão + contexto de batalha nas 24 features do modelo."""
     atk = stats_divisao(composicao, nivel=atk_nivel)
     t_mod = terreno_efetivo(composicao, terreno, fort_level=fort_level_efetivo, rio=rio)
     return {
@@ -196,6 +197,7 @@ def _montar_cenario(
         **defensor,
         "terrain_mod": round(t_mod, 3),
         "fort_level": int(fort_level_efetivo),
+        "air_superiority": round(float(air_superiority), 2),
         "cas_support": int(cas_support),
         "def_cas_support": int(def_cas_support),
     }
@@ -291,6 +293,7 @@ def _avaliar_candidatas(
     atk_planning,
     rio="nenhum",
     atk_nivel=1,
+    air_superiority=0.0,
 ):
     """Avalia uma lista de composições em lote contra um ou mais defensores."""
     cenarios = []
@@ -300,6 +303,7 @@ def _avaliar_candidatas(
                 _montar_cenario(
                     comp, df, terreno, fort_level_efetivo, cas_support,
                     def_cas_support, atk_supply, atk_planning, rio=rio, atk_nivel=atk_nivel,
+                    air_superiority=air_superiority,
                 )
             )
 
@@ -351,6 +355,7 @@ def _gerar_explicacoes(
     orcamento_ic=None,
     atk_nivel=1,
     def_nivel=1,
+    air_superiority=0.0,
 ):
     """Gera explicações estratégicas curtas baseadas nos números reais da divisão."""
     comp = item["composicao"]
@@ -418,16 +423,32 @@ def _gerar_explicacoes(
     elif comp.get("antitanque", 0) > 0 or comp.get("antitanque_suporte", 0) > 0 or comp.get("antiaerea_suporte", 0) > 0:
         explicacoes.append(f"Piercing elevado ({st['piercing']:.1f}) ajuda a perfurar divisões inimigas blindadas.")
 
+    if air_superiority > 0.05:
+        pen_def = int(round(35 * air_superiority))
+        explicacoes.append(
+            f"Superioridade Aérea Aliada (Ar Verde +{int(round(air_superiority * 100))}%) reduz a Defesa inimiga em -{pen_def}%, gerando mais acertos críticos de organização."
+        )
+    elif air_superiority < -0.05:
+        pen_brk = int(round(35 * abs(air_superiority)))
+        if st["air_attack"] > 0:
+            explicacoes.append(
+                f"Ar Vermelho inimigo ({int(round(air_superiority * 100))}%): penalidade base de -{pen_brk}% no Breakthrough parcialmente mitigada pela Antiaérea."
+            )
+        else:
+            explicacoes.append(
+                f"Atenção: Ar Vermelho inimigo ({int(round(air_superiority * 100))}%) reduz o Breakthrough aliado em -{pen_brk}%."
+            )
+
     if cas_support == 1:
-        explicacoes.append("Suporte Aéreo Próximo (CAS) aliado amplifica o poder ofensivo efetivo em +25%.")
+        explicacoes.append("Suporte Aéreo Próximo (CAS) aliado amplifica o ataque em +25% e causa dano direto extra na organização inimiga.")
 
     if def_cas_support == 1:
         if st["air_attack"] > 0:
             explicacoes.append(
-                f"Companhia Antiaérea (air_attack {st['air_attack']:.1f}) reduz em até 75% o impacto do CAS inimigo."
+                f"Companhia Antiaérea (air_attack {st['air_attack']:.1f}) reduz em até 75% o dano e o bônus do CAS inimigo."
             )
         else:
-            explicacoes.append("Atenção: o inimigo possui CAS ativo (+25% defesa / -35% breakthrough sem Antiaérea).")
+            explicacoes.append("Atenção: o inimigo possui CAS ativo (+25% ataque defensivo + dano direto de organização sem Antiaérea).")
 
     if atk_supply < 0.99 or def_supply < 0.99:
         explicacoes.append(
@@ -469,6 +490,7 @@ def _serializar_opcao(
     orcamento_ic=None,
     atk_nivel=1,
     def_nivel=1,
+    air_superiority=0.0,
 ):
     st = item["stats"]
     prob = item["chance_vitoria"]
@@ -500,6 +522,7 @@ def _serializar_opcao(
             rio=rio, atk_supply=atk_supply, def_supply=def_supply,
             atk_planning=atk_planning, orcamento_ic=orcamento_ic,
             atk_nivel=atk_nivel, def_nivel=def_nivel,
+            air_superiority=air_superiority,
         ),
     }
 
@@ -507,7 +530,7 @@ def _serializar_opcao(
 def _validar_parametros_comuns(
     terreno, rio, fort_level, permitir_fortes_avancados, direcoes_ataque,
     atk_supply, def_supply, atk_planning, def_entrenchment,
-    atk_nivel=1, def_nivel=1,
+    atk_nivel=1, def_nivel=1, air_superiority=0.0,
 ):
     if terreno not in TERRENOS:
         raise ValueError(f"Terreno inválido: '{terreno}'. Use um de {list(TERRENOS)}.")
@@ -527,6 +550,8 @@ def _validar_parametros_comuns(
         raise ValueError("atk_supply e def_supply devem estar entre 0.30 (30%) e 1.00 (100%).")
     if not (0.0 <= atk_planning <= 0.30):
         raise ValueError("atk_planning deve estar entre 0.00 (0%) e 0.30 (30%).")
+    if not (-1.0 <= air_superiority <= 1.0):
+        raise ValueError("air_superiority deve estar entre -1.0 (Ar Vermelho) e 1.0 (Ar Verde).")
     if def_entrenchment is not None and not (0 <= def_entrenchment <= 25):
         raise ValueError("def_entrenchment deve estar entre 0 e 25.")
 
@@ -549,6 +574,7 @@ def otimizar_divisao(
     atk_nivel=1,
     def_nivel=1,
     composicao_inimiga=None,
+    air_superiority=0.0,
 ):
     """
     Busca a melhor divisão atacante para os parâmetros fornecidos.
@@ -558,7 +584,7 @@ def otimizar_divisao(
     _validar_parametros_comuns(
         terreno, rio, fort_level, permitir_fortes_avancados, direcoes_ataque,
         atk_supply, def_supply, atk_planning, def_entrenchment,
-        atk_nivel=atk_nivel, def_nivel=def_nivel,
+        atk_nivel=atk_nivel, def_nivel=def_nivel, air_superiority=air_superiority,
     )
     if not (6 <= largura_combate <= LARGURA_MAXIMA):
         raise ValueError(f"largura_combate deve estar entre 6 e {LARGURA_MAXIMA}.")
@@ -568,6 +594,7 @@ def otimizar_divisao(
     atk_supply_val = round(float(atk_supply), 2)
     def_supply_val = round(float(def_supply), 2)
     atk_planning_val = round(float(atk_planning), 2)
+    air_sup_val = round(float(air_superiority), 2)
     fort_ef = _fort_efetivo(fort_level, direcoes_ataque)
     defensores = _stats_defensores(
         inimigo,
@@ -598,6 +625,7 @@ def otimizar_divisao(
     avaliadas_base = _avaliar_candidatas(
         bases, defensores, terreno, fort_ef, cas_support, def_cas_support,
         atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
+        air_superiority=air_sup_val,
     )
 
     top_vitoria = sorted(avaliadas_base, key=lambda x: (-x["chance_vitoria"], x["stats"]["custo_ic"]))[:20]
@@ -631,6 +659,7 @@ def otimizar_divisao(
     avaliadas_finais = _avaliar_candidatas(
         candidatas_finais, defensores, terreno, fort_ef, cas_support, def_cas_support,
         atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
+        air_superiority=air_sup_val,
     )
 
     if orcamento_estourado:
@@ -657,6 +686,7 @@ def otimizar_divisao(
             "fort_efetivo": fort_ef,
             "direcoes_ataque": direcoes_ataque,
             "largura_combate": largura_combate,
+            "air_superiority": air_sup_val,
             "cas_support": cas_support,
             "def_cas_support": def_cas_support,
             "atk_supply": atk_supply_val,
@@ -676,6 +706,7 @@ def otimizar_divisao(
             rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
             atk_planning=atk_planning_val, orcamento_ic=orcamento_ic,
             atk_nivel=atk_nivel, def_nivel=def_nivel,
+            air_superiority=air_sup_val,
         ),
         "custo_beneficio": _serializar_opcao(
             custo_beneficio, terreno, fort_level, fort_ef, direcoes_ataque,
@@ -683,6 +714,7 @@ def otimizar_divisao(
             rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
             atk_planning=atk_planning_val, orcamento_ic=orcamento_ic,
             atk_nivel=atk_nivel, def_nivel=def_nivel,
+            air_superiority=air_sup_val,
         ),
     }
 
@@ -704,6 +736,7 @@ def simular_divisao(
     atk_nivel=1,
     def_nivel=1,
     composicao_inimiga=None,
+    air_superiority=0.0,
 ):
     """
     Modo Simulador Manual (1x1): avalia uma divisão montada diretamente pelo usuário
@@ -712,7 +745,7 @@ def simular_divisao(
     _validar_parametros_comuns(
         terreno, rio, fort_level, permitir_fortes_avancados, direcoes_ataque,
         atk_supply, def_supply, atk_planning, def_entrenchment,
-        atk_nivel=atk_nivel, def_nivel=def_nivel,
+        atk_nivel=atk_nivel, def_nivel=def_nivel, air_superiority=air_superiority,
     )
 
     limpa = _validar_composicao(composicao, rotulo="divisão atacante")
@@ -721,6 +754,7 @@ def simular_divisao(
     atk_supply_val = round(float(atk_supply), 2)
     def_supply_val = round(float(def_supply), 2)
     atk_planning_val = round(float(atk_planning), 2)
+    air_sup_val = round(float(air_superiority), 2)
     fort_ef = _fort_efetivo(fort_level, direcoes_ataque)
     defensores = _stats_defensores(
         inimigo,
@@ -733,6 +767,7 @@ def simular_divisao(
     item = _avaliar_candidatas(
         [limpa], defensores, terreno, fort_ef, cas_support, def_cas_support,
         atk_supply_val, atk_planning_val, rio=rio, atk_nivel=atk_nivel,
+        air_superiority=air_sup_val,
     )[0]
 
     nome_inimigo = _nome_inimigo(inimigo, composicao_inimiga=composicao_inimiga)
@@ -745,6 +780,7 @@ def simular_divisao(
             "fort_efetivo": fort_ef,
             "direcoes_ataque": direcoes_ataque,
             "largura_combate": st["largura"],
+            "air_superiority": air_sup_val,
             "cas_support": cas_support,
             "def_cas_support": def_cas_support,
             "atk_supply": atk_supply_val,
@@ -762,6 +798,7 @@ def simular_divisao(
             cas_support, def_cas_support, defensores,
             rio=rio, atk_supply=atk_supply_val, def_supply=def_supply_val,
             atk_planning=atk_planning_val, atk_nivel=atk_nivel, def_nivel=def_nivel,
+            air_superiority=air_sup_val,
         ),
     }
 

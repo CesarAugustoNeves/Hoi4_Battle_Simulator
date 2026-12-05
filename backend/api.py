@@ -76,6 +76,7 @@ class OtimizacaoRequest(BaseModel):
     permitir_fortes_avancados: bool = False
     direcoes_ataque: int = Field(default=1, ge=1, le=4)
     combat_width: int = Field(default=30, ge=6, le=LARGURA_MAXIMA)
+    air_superiority: float = Field(default=0.0, ge=-1.0, le=1.0)
     cas_support: int = Field(default=0, ge=0, le=1)
     def_cas_support: int = Field(default=0, ge=0, le=1)
     atk_supply: float = Field(default=1.0, ge=0.3, le=1.0)
@@ -96,6 +97,7 @@ class SimulacaoManualRequest(BaseModel):
     fort_level: int = Field(default=0, ge=0, le=10)
     permitir_fortes_avancados: bool = False
     direcoes_ataque: int = Field(default=1, ge=1, le=4)
+    air_superiority: float = Field(default=0.0, ge=-1.0, le=1.0)
     cas_support: int = Field(default=0, ge=0, le=1)
     def_cas_support: int = Field(default=0, ge=0, le=1)
     atk_supply: float = Field(default=1.0, ge=0.3, le=1.0)
@@ -130,6 +132,7 @@ class CenarioRequest(BaseModel):
     def_supply: float = Field(ge=0.0, le=1.0)
     terrain_mod: float
     fort_level: int = Field(ge=0, le=10)
+    air_superiority: float = Field(default=0.0, ge=-1.0, le=1.0)
     cas_support: int = Field(ge=0, le=1)
     def_cas_support: int = Field(default=0, ge=0, le=1)
 
@@ -186,6 +189,7 @@ def api_otimizar(req: OtimizacaoRequest):
             permitir_fortes_avancados=req.permitir_fortes_avancados,
             direcoes_ataque=req.direcoes_ataque,
             largura_combate=req.combat_width,
+            air_superiority=req.air_superiority,
             cas_support=req.cas_support,
             def_cas_support=req.def_cas_support,
             atk_supply=req.atk_supply,
@@ -212,6 +216,7 @@ def api_simular(req: SimulacaoManualRequest):
             fort_level=req.fort_level,
             permitir_fortes_avancados=req.permitir_fortes_avancados,
             direcoes_ataque=req.direcoes_ataque,
+            air_superiority=req.air_superiority,
             cas_support=req.cas_support,
             def_cas_support=req.def_cas_support,
             atk_supply=req.atk_supply,

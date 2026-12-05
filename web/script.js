@@ -562,6 +562,39 @@ function definirSuprimento(lado, pct) {
     atualizarSuprimento(lado, pct);
 }
 
+function atualizarSuperioridadeAerea(valorStr) {
+    const pct = parseInt(valorStr, 10);
+    const label = document.getElementById('air-sup-label');
+    const slider = document.getElementById('air_superiority');
+    if (!label || !slider) return;
+    const card = slider.closest('.supply-card');
+
+    if (pct > 0) {
+        const pen = Math.round(35 * (pct / 100));
+        label.textContent = `+${pct}% • Ar Verde (-${pen}% Def. Inimiga)`;
+        label.className = 'supply-badge air-green';
+    } else if (pct < 0) {
+        const pen = Math.round(35 * (Math.abs(pct) / 100));
+        label.textContent = `${pct}% • Ar Vermelho (-${pen}% Break.)`;
+        label.className = 'supply-badge air-red';
+    } else {
+        label.textContent = '0% • Ar Amarelo (Disputado)';
+        label.className = 'supply-badge air-contested';
+    }
+
+    card.querySelectorAll('.preset-btn').forEach(btn => {
+        const num = parseInt(btn.textContent.replace('%', ''), 10);
+        btn.classList.toggle('active', num === pct);
+    });
+}
+
+function definirSuperioridadeAerea(pct) {
+    const slider = document.getElementById('air_superiority');
+    if (!slider) return;
+    slider.value = pct;
+    atualizarSuperioridadeAerea(pct);
+}
+
 // Alterna entre "Mais Eficaz" e "Melhor Custo-Benefício (IC)" no modo Otimizador
 function trocarModoResultado(modo) {
     if (!ultimaResposta || !ultimaResposta[modo]) return;
@@ -743,6 +776,7 @@ document.getElementById('optimizer-form').addEventListener('submit', async funct
         fort_level: fortLevel,
         permitir_fortes_avancados: document.getElementById('permitir_fortes_avancados').checked,
         direcoes_ataque: parseInt(document.getElementById('direcoes_ataque').value, 10),
+        air_superiority: parseInt(document.getElementById('air_superiority').value, 10) / 100,
         cas_support: document.getElementById('cas_support').checked ? 1 : 0,
         def_cas_support: document.getElementById('def_cas_support').checked ? 1 : 0,
         atk_supply: parseInt(document.getElementById('atk_supply').value, 10) / 100,
@@ -820,4 +854,5 @@ inicializarConstrutorManual();
 inicializarConstrutorInimigo();
 document.getElementById('inimigo')?.addEventListener('change', atualizarModoInimigo);
 atualizarModoInimigo();
+atualizarSuperioridadeAerea(0);
 atualizarLimiteForte();

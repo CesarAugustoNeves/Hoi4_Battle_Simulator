@@ -123,7 +123,15 @@ checar(
 )
 checar(
     rodar(cas_support=1)["dano_no_defensor"] > rodar(cas_support=0)["dano_no_defensor"],
-    "cas_support=1 aumenta o dano no defensor (+25%)"
+    "cas_support=1 aumenta o dano no defensor (+25% + dano direto de org)"
+)
+checar(
+    rodar(air_superiority=1.0)["def_resistencia"] < rodar(air_superiority=0.0)["def_resistencia"],
+    "Ar Verde (air_superiority=+1.0) reduz a defesa do inimigo (-35%)"
+)
+checar(
+    rodar(air_superiority=-1.0)["atk_resistencia"] < rodar(air_superiority=0.0)["atk_resistencia"],
+    "Ar Vermelho (air_superiority=-1.0) reduz o breakthrough do atacante (-35%)"
 )
 
 

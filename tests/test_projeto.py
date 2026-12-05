@@ -86,13 +86,13 @@ class TestCombateEPrevisao(unittest.TestCase):
             "def_defense": 180.0, "def_soft_attack": 90.0, "def_hard_attack": 15.0,
             "def_org": 50.0, "def_armor": 0.0, "def_hardness": 0.0, "def_piercing": 10.0,
             "def_entrenchment": 12, "def_supply": 0.9,
-            "terrain_mod": 0.9, "fort_level": 0, "cas_support": 1, "def_cas_support": 0,
+            "terrain_mod": 0.9, "fort_level": 0, "air_superiority": 0.0, "cas_support": 1, "def_cas_support": 0,
         }
 
     def test_hardness_real_e_blindagem_defensor(self):
-        # Contra defensor blindado (def_armor=35, def_hardness=0.5), não perfurar reduz dano pela metade
-        sem_perfurar = simular_batalha(**{**self.cenario, "atk_piercing": 5.0, "def_armor": 35.0, "def_hardness": 0.5})
-        perfurando = simular_batalha(**{**self.cenario, "atk_piercing": 45.0, "def_armor": 35.0, "def_hardness": 0.5})
+        # Contra defensor blindado (def_armor=35, def_hardness=0.5) sem CAS, não perfurar reduz o dano terrestre pela metade
+        sem_perfurar = simular_batalha(**{**self.cenario, "cas_support": 0, "atk_piercing": 5.0, "def_armor": 35.0, "def_hardness": 0.5})
+        perfurando = simular_batalha(**{**self.cenario, "cas_support": 0, "atk_piercing": 45.0, "def_armor": 35.0, "def_hardness": 0.5})
         self.assertEqual(sem_perfurar["penalidade_blindagem_defensor"], 0.5)
         self.assertEqual(perfurando["penalidade_blindagem_defensor"], 1.0)
         self.assertAlmostEqual(perfurando["dano_no_defensor"], sem_perfurar["dano_no_defensor"] * 2.0, places=4)
@@ -126,6 +126,23 @@ class TestCombateEPrevisao(unittest.TestCase):
         # CAS inimigo aumenta o dano no atacante; Antiaérea reduz esse dano
         self.assertGreater(com_cas_sem_aa["dano_no_atacante"], sem_cas_inimigo["dano_no_atacante"])
         self.assertLess(com_cas_com_aa["dano_no_atacante"], com_cas_sem_aa["dano_no_atacante"])
+
+    def test_superioridade_aerea_verde_e_vermelha(self):
+        ar_neutro = simular_batalha(**{**self.cenario, "air_superiority": 0.0})
+        ar_verde = simular_batalha(**{**self.cenario, "air_superiority": 1.0})
+        ar_vermelho_sem_aa = simular_batalha(**{**self.cenario, "air_superiority": -1.0, "atk_air_attack": 0.0})
+        ar_vermelho_com_aa = simular_batalha(**{**self.cenario, "air_superiority": -1.0, "atk_air_attack": 15.2})
+
+        # Ar Verde reduz defesa inimiga em -35%; Ar Vermelho reduz breakthrough em -35% (mitigado por AA)
+        self.assertAlmostEqual(ar_verde["def_resistencia"], ar_neutro["def_resistencia"] * 0.65, places=4)
+        self.assertAlmostEqual(ar_vermelho_sem_aa["atk_resistencia"], ar_neutro["atk_resistencia"] * 0.65, places=4)
+        self.assertGreater(ar_vermelho_com_aa["atk_resistencia"], ar_vermelho_sem_aa["atk_resistencia"])
+
+        # Na simulação via IA, Ar Verde aumenta a chance de vitória e Ar Vermelho reduz
+        comp = {"infantaria": 9, "artilharia": 1, "engenharia": 1, "artilharia_suporte": 1}
+        sim_vermelho = simular_divisao(comp, terreno="floresta", inimigo="infantaria_padrao_1936", air_superiority=-1.0)
+        sim_verde = simular_divisao(comp, terreno="floresta", inimigo="infantaria_padrao_1936", air_superiority=1.0)
+        self.assertGreater(sim_verde["resultado"]["chance_vitoria"], sim_vermelho["resultado"]["chance_vitoria"])
 
     def test_prever_e_prever_lote(self):
         p1 = prever(self.cenario)
@@ -278,9 +295,9 @@ class TestOtimizadorEAPI(unittest.TestCase):
         self.assertLessEqual(res["custo_beneficio"]["status"]["custo_ic"], 1000)
 
     def test_antitanque_contra_blindada_e_penalidades_aprendidas_pela_ia(self):
-        # Contra Divisão Blindada Pesada, adicionar Antitanque deve melhorar a chance frente a infantaria+artilharia sem AT
-        sem_at = simular_divisao({"infantaria": 10, "artilharia": 3, "engenharia": 1}, terreno="planicie", inimigo="blindada")
-        com_at = simular_divisao({"infantaria": 10, "artilharia": 2, "antitanque": 4, "engenharia": 1}, terreno="planicie", inimigo="blindada")
+        # Contra Divisão Blindada Pesada, adicionar Antitanque (furar blindagem) deve melhorar a chance prevista pela IA
+        sem_at = simular_divisao({"infantaria": 8, "tanque_leve": 4, "engenharia": 1}, terreno="planicie", inimigo="blindada", cas_support=1, air_superiority=1.0)
+        com_at = simular_divisao({"infantaria": 8, "tanque_leve": 4, "antitanque": 2, "engenharia": 1}, terreno="planicie", inimigo="blindada", cas_support=1, air_superiority=1.0)
         self.assertGreater(com_at["resultado"]["chance_vitoria"], sem_at["resultado"]["chance_vitoria"])
 
         # Em Montanha, a IA deve atribuir maior chance a Alpinistas do que à mesma divisão de Infantaria comum

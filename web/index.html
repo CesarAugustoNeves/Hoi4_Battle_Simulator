@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HOI4 Division Optimizer &amp; Battle Simulator</title>
-    <link rel="stylesheet" href="style.css?v=4">
+    <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
     <div class="container">
@@ -271,6 +271,24 @@
                         </div>
                     </div>
 
+                    <!-- Controle de Superioridade Aérea (Ar Vermelho -> Disputado -> Ar Verde) -->
+                    <div class="form-group">
+                        <div class="supply-card">
+                            <div class="supply-header">
+                                <span class="supply-role">Domínio Aéreo (Superioridade Aérea)</span>
+                                <span class="supply-badge air-contested" id="air-sup-label">0% • Ar Amarelo (Disputado)</span>
+                            </div>
+                            <input type="range" id="air_superiority" name="air_superiority" min="-100" max="100" step="25" value="0" oninput="atualizarSuperioridadeAerea(this.value)">
+                            <div class="supply-presets air-presets">
+                                <button type="button" class="preset-btn" onclick="definirSuperioridadeAerea(-100)">-100%</button>
+                                <button type="button" class="preset-btn" onclick="definirSuperioridadeAerea(-50)">-50%</button>
+                                <button type="button" class="preset-btn active" onclick="definirSuperioridadeAerea(0)">0%</button>
+                                <button type="button" class="preset-btn" onclick="definirSuperioridadeAerea(50)">+50%</button>
+                                <button type="button" class="preset-btn" onclick="definirSuperioridadeAerea(100)">+100%</button>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="form-group checkbox-group">
                         <input type="checkbox" id="cas_support" name="cas_support" value="1">
                         <label for="cas_support" style="margin-bottom: 0;">Suporte Aéreo Aliado (CAS Aliado)</label>
@@ -379,6 +397,6 @@
     <!-- Tooltip flutuante de detalhes do terreno (estilo HOI4) -->
     <div id="terrain-tooltip" class="terrain-tooltip hidden" role="tooltip"></div>
 
-    <script src="script.js?v=4"></script>
+    <script src="script.js?v=5"></script>
 </body>
 </html>

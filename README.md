@@ -21,7 +21,7 @@ Hoi4_Battle_Simulator/
 │   ├── KNN.ipynb / GridSearch_KNN.ipynb
 │   ├── random_forest.ipynb / GridSearch_RandomForest.ipynb
 │   ├── XGBClassifier.ipynb / GridSearch_XGBClassifier.ipynb
-│   └── modelo_xgb.joblib           # Modelo XGBoost treinado + ordem das 23 features
+│   └── modelo_xgb.joblib           # Modelo XGBoost treinado + ordem das 24 features
 ├── backend/
 │   ├── batalhoes.py                # Regras de cálculo de divisão, terreno efetivo e custo IC
 │   ├── prever.py                   # Inferência unitária e em lote (predict_proba)
@@ -48,7 +48,7 @@ Hoi4_Battle_Simulator/
 * **Todos os 8 Terrenos Terrestres Oficiais (`common/terrain/00_terrain.txt`):**
   `Planície` (0%, máx. forte 5), `Deserto` (0%, atrito 15%, máx. forte 4), `Floresta` (-15%, máx. forte 4), `Colina` (-25%, máx. forte 5), `Urbano` (-30%, máx. forte 5), `Selva` (-30%, atrito 20%, máx. forte 3), `Pântano` (-40%, atrito 35%, máx. forte 3) e `Montanha` (-50%, atrito 30%, máx. forte 4).
 * **Mecânicas de Combate (`00_defines.lua`):**
-  `Fortificações` (limite natural por terreno + opção avançada até 10), `Múltiplas Direções de Ataque` (-1 forte efetivo por direção extra), `Rio Pequeno` (-30%) e `Rio Grande` (-60%), `Barra de Planejamento` (0% a +30% ataque e breakthrough), `Entrincheiramento Inimigo` (0–25), `CAS Aliado e Inimigo`, `Logística/Suprimento` (30%–100%), `Orçamento Industrial (IC)`, **Divisão Inimiga Personalizada** e **Simulador Manual (1×1)**.
+  `Fortificações` (limite natural por terreno + opção avançada até 10), `Múltiplas Direções de Ataque` (-1 forte efetivo por direção extra), `Rio Pequeno` (-30%) e `Rio Grande` (-60%), `Barra de Planejamento` (0% a +30% ataque e breakthrough), `Entrincheiramento Inimigo` (0–25), `Superioridade Aérea (Ar Verde/Amarelo/Vermelho)`, `CAS Aliado e Inimigo`, `Logística/Suprimento` (30%–100%), `Orçamento Industrial (IC)`, **Divisão Inimiga Personalizada** e **Simulador Manual (1×1)**.
 
 ---
 

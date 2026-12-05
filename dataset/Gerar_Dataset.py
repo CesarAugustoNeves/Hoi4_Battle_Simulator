@@ -128,6 +128,7 @@ for i in range(quantidade_batalhas):
     rio = random.choice(["nenhum", "nenhum", "nenhum", "nenhum", "pequeno", "grande"])  # Sem rio, Rio Pequeno (-30%) ou Rio Grande (-60%)
     fort_level = random.choice([0, 0, 0, 0, 0, 1, 2, 3, 5, 10])  # Metade linha aberta (0), metade fortes 1-10
     terrain_mod = round(terreno_efetivo(divisao_atacante, terreno, fort_level=fort_level, rio=rio), 3)
+    air_superiority = random.choice([-1.0, -0.5, 0.0, 0.0, 0.5, 1.0])  # Ar Vermelho (-1) -> Disputado (0) -> Ar Verde (+1)
     cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do atacante presente
     def_cas_support = random.choice([0, 0, 1])  # 1 para suporte aéreo do defensor presente
 
@@ -142,6 +143,7 @@ for i in range(quantidade_batalhas):
         terrain_mod=terrain_mod, fort_level=fort_level, cas_support=cas_support,
         def_cas_support=def_cas_support, atk_air_attack=atk_air_attack, atk_planning=atk_planning,
         atk_piercing=atk_piercing, def_armor=def_armor, def_hardness=def_hardness,
+        air_superiority=air_superiority,
     )
 
     # 1 se Atacante venceu, 0 se Defensor venceu
@@ -169,6 +171,7 @@ for i in range(quantidade_batalhas):
         'def_supply': def_supply,
         'terrain_mod': terrain_mod,
         'fort_level': fort_level,
+        'air_superiority': air_superiority,
         'cas_support': cas_support,
         'def_cas_support': def_cas_support,
         'victory': victory
