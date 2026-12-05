@@ -92,6 +92,8 @@ def _stats_defensores(inimigo, def_supply=None, def_entrenchment=None, def_nivel
             "def_soft_attack": round(s["soft_attack"], 2),
             "def_hard_attack": round(s["hard_attack"], 2),
             "def_org": round(s["org"], 2),
+            "def_armor": round(s["armor"], 2),
+            "def_hardness": round(s["hardness"], 2),
             "def_piercing": round(s["piercing"], 2),
             "def_entrenchment": entr_usado,
             "def_supply": supply_usado,
@@ -111,7 +113,7 @@ def _montar_cenario(
     rio="nenhum",
     atk_nivel=1,
 ):
-    """Converte uma composição de divisão + contexto de batalha nas 20 features do modelo."""
+    """Converte uma composição de divisão + contexto de batalha nas 23 features do modelo."""
     atk = stats_divisao(composicao, nivel=atk_nivel)
     t_mod = terreno_efetivo(composicao, terreno, fort_level=fort_level_efetivo, rio=rio)
     return {
@@ -120,6 +122,7 @@ def _montar_cenario(
         "atk_breakthrough": round(atk["breakthrough"], 2),
         "atk_org": round(atk["org"], 2),
         "atk_armor": round(atk["armor"], 2),
+        "atk_piercing": round(atk["piercing"], 2),
         "atk_hardness": round(atk["hardness"], 2),
         "atk_air_attack": round(atk["air_attack"], 2),
         "atk_supply": round(float(atk_supply), 2),
@@ -165,10 +168,11 @@ def _gerar_bases_combate(largura_maxima, terreno, rio="nenhum", largura_minima_o
     if terreno == "pantano" or rio in ("pequeno", "grande"):
         inf_tipos.append("fuzileiros")
 
-    # Apoio de fogo e blindados permitidos para o terreno
-    if terreno in ("montanha", "pantano", "selva"):
+    # Apoio de fogo e blindados permitidos para o terreno/rio:
+    # Em Montanha, Pântano, Selva, Urbano e Rio Grande, blindados sofrem penalidades severas (-40% a -100%)
+    if terreno in ("montanha", "pantano", "selva", "urbano") or rio == "grande":
         apoio_tipos = ["artilharia", "antitanque"]
-    elif terreno in ("floresta", "urbano") or rio == "grande":
+    elif terreno == "floresta":
         apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio"]
     else:
         apoio_tipos = ["artilharia", "antitanque", "tanque_leve", "tanque_medio", "tanque_pesado"]
@@ -347,10 +351,23 @@ def _gerar_explicacoes(
         )
 
     piercing_medio_def = sum(d["def_piercing"] for d in defensores) / len(defensores)
+    armor_medio_def = sum(d["def_armor"] for d in defensores) / len(defensores)
+    hardness_medio_def = sum(d["def_hardness"] for d in defensores) / len(defensores)
+
     if st["armor"] > piercing_medio_def and st["hardness"] > 0.3:
         explicacoes.append(
             f"Blindagem ({st['armor']:.1f}) supera o piercing inimigo ({piercing_medio_def:.1f}), ativando +50% de dano blindado."
         )
+
+    if armor_medio_def > 0 and hardness_medio_def > 0.3:
+        if st["piercing"] >= armor_medio_def:
+            explicacoes.append(
+                f"Piercing aliado ({st['piercing']:.1f}) perfura a blindagem inimiga ({armor_medio_def:.1f}), evitando redução de -50% no dano."
+            )
+        else:
+            explicacoes.append(
+                f"Atenção: piercing aliado ({st['piercing']:.1f}) não fura a blindagem inimiga ({armor_medio_def:.1f}), causando -50% de dano (adicione Antitanque)."
+            )
     elif comp.get("antitanque", 0) > 0 or comp.get("antitanque_suporte", 0) > 0 or comp.get("antiaerea_suporte", 0) > 0:
         explicacoes.append(f"Piercing elevado ({st['piercing']:.1f}) ajuda a perfurar divisões inimigas blindadas.")
 

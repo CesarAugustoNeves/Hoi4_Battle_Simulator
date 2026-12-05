@@ -21,7 +21,7 @@ Hoi4_Battle_Simulator/
 │   ├── KNN.ipynb / GridSearch_KNN.ipynb
 │   ├── random_forest.ipynb / GridSearch_RandomForest.ipynb
 │   ├── XGBClassifier.ipynb / GridSearch_XGBClassifier.ipynb
-│   └── modelo_xgb.joblib           # Modelo XGBoost treinado + ordem das 20 features
+│   └── modelo_xgb.joblib           # Modelo XGBoost treinado + ordem das 23 features
 ├── backend/
 │   ├── batalhoes.py                # Regras de cálculo de divisão, terreno efetivo e custo IC
 │   ├── prever.py                   # Inferência unitária e em lote (predict_proba)

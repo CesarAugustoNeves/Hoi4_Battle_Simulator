@@ -96,6 +96,7 @@ class CenarioRequest(BaseModel):
     atk_breakthrough: float
     atk_org: float
     atk_armor: float
+    atk_piercing: float = 0.0
     atk_hardness: float
     atk_air_attack: float = 0.0
     atk_supply: float = Field(ge=0.0, le=1.0)
@@ -104,6 +105,8 @@ class CenarioRequest(BaseModel):
     def_soft_attack: float
     def_hard_attack: float
     def_org: float
+    def_armor: float = 0.0
+    def_hardness: float = Field(default=0.0, ge=0.0, le=1.0)
     def_piercing: float
     def_entrenchment: int = Field(ge=0, le=50)
     def_supply: float = Field(ge=0.0, le=1.0)

@@ -83,6 +83,7 @@ for i in range(quantidade_batalhas):
     atk_breakthrough = round(atk["breakthrough"], 2)
     atk_org = round(atk["org"], 2)
     atk_armor = round(atk["armor"], 2)
+    atk_piercing = round(atk["piercing"], 2)
     atk_hardness = round(atk["hardness"], 2)
     atk_air_attack = round(atk["air_attack"], 2)
     atk_supply = round(random.uniform(0.3, 1.0), 2)
@@ -96,6 +97,8 @@ for i in range(quantidade_batalhas):
     def_soft_attack = round(dfs["soft_attack"], 2)
     def_hard_attack = round(dfs["hard_attack"], 2)
     def_org = round(dfs["org"], 2)
+    def_armor = round(dfs["armor"], 2)
+    def_hardness = round(dfs["hardness"], 2)
     def_piercing = round(dfs["piercing"], 2)
     def_entrenchment = random.randint(0, 25)
     def_supply = round(random.uniform(0.3, 1.0), 2)
@@ -118,6 +121,7 @@ for i in range(quantidade_batalhas):
         def_org=def_org, def_piercing=def_piercing, def_entrenchment=def_entrenchment, def_supply=def_supply,
         terrain_mod=terrain_mod, fort_level=fort_level, cas_support=cas_support,
         def_cas_support=def_cas_support, atk_air_attack=atk_air_attack, atk_planning=atk_planning,
+        atk_piercing=atk_piercing, def_armor=def_armor, def_hardness=def_hardness,
     )
 
     # 1 se Atacante venceu, 0 se Defensor venceu
@@ -129,6 +133,7 @@ for i in range(quantidade_batalhas):
         'atk_breakthrough': atk_breakthrough,
         'atk_org': atk_org,
         'atk_armor': atk_armor,
+        'atk_piercing': atk_piercing,
         'atk_hardness': atk_hardness,
         'atk_air_attack': atk_air_attack,
         'atk_supply': atk_supply,
@@ -137,6 +142,8 @@ for i in range(quantidade_batalhas):
         'def_soft_attack': def_soft_attack,
         'def_hard_attack': def_hard_attack,
         'def_org': def_org,
+        'def_armor': def_armor,
+        'def_hardness': def_hardness,
         'def_piercing': def_piercing,
         'def_entrenchment': def_entrenchment,
         'def_supply': def_supply,

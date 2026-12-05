@@ -81,12 +81,26 @@ class TestCombateEPrevisao(unittest.TestCase):
     def setUp(self):
         self.cenario = {
             "atk_soft_attack": 176.0, "atk_hard_attack": 57.0, "atk_breakthrough": 75.35,
-            "atk_org": 40.0, "atk_armor": 35.0, "atk_hardness": 0.45, "atk_air_attack": 0.0,
+            "atk_org": 40.0, "atk_armor": 35.0, "atk_piercing": 25.0, "atk_hardness": 0.45, "atk_air_attack": 0.0,
             "atk_supply": 0.9, "atk_planning": 0.0,
             "def_defense": 180.0, "def_soft_attack": 90.0, "def_hard_attack": 15.0,
-            "def_org": 50.0, "def_piercing": 10.0, "def_entrenchment": 12, "def_supply": 0.9,
+            "def_org": 50.0, "def_armor": 0.0, "def_hardness": 0.0, "def_piercing": 10.0,
+            "def_entrenchment": 12, "def_supply": 0.9,
             "terrain_mod": 0.9, "fort_level": 0, "cas_support": 1, "def_cas_support": 0,
         }
+
+    def test_hardness_real_e_blindagem_defensor(self):
+        # Contra defensor blindado (def_armor=35, def_hardness=0.5), não perfurar reduz dano pela metade
+        sem_perfurar = simular_batalha(**{**self.cenario, "atk_piercing": 5.0, "def_armor": 35.0, "def_hardness": 0.5})
+        perfurando = simular_batalha(**{**self.cenario, "atk_piercing": 45.0, "def_armor": 35.0, "def_hardness": 0.5})
+        self.assertEqual(sem_perfurar["penalidade_blindagem_defensor"], 0.5)
+        self.assertEqual(perfurando["penalidade_blindagem_defensor"], 1.0)
+        self.assertAlmostEqual(perfurando["dano_no_defensor"], sem_perfurar["dano_no_defensor"] * 2.0, places=4)
+
+        # Contra alvo de alta hardness, hard_attack alto causa mais ataque efetivo do que contra alvo soft
+        at_vs_soft = simular_batalha(**{**self.cenario, "atk_soft_attack": 20.0, "atk_hard_attack": 200.0, "def_hardness": 0.0})
+        at_vs_hard = simular_batalha(**{**self.cenario, "atk_soft_attack": 20.0, "atk_hard_attack": 200.0, "def_hardness": 0.8})
+        self.assertGreater(at_vs_hard["atk_efetivo"], at_vs_soft["atk_efetivo"])
 
     def test_planejamento_aumenta_ataque_e_breakthrough(self):
         sem_plano = simular_batalha(**self.cenario)
@@ -261,6 +275,21 @@ class TestOtimizadorEAPI(unittest.TestCase):
         )
         self.assertLessEqual(res["recomendada"]["status"]["custo_ic"], 1000)
         self.assertLessEqual(res["custo_beneficio"]["status"]["custo_ic"], 1000)
+
+    def test_urbano_rio_grande_e_antitanque_contra_blindada(self):
+        # Urbano e Rio Grande não devem recomendar tanques
+        res_urb = otimizar_divisao(terreno="urbano", largura_combate=30, inimigo="infantaria_entrincheirada")
+        comp_urb = res_urb["recomendada"]["composicao_detalhada"]
+        self.assertEqual(comp_urb.get("tanque_medio", 0) + comp_urb.get("tanque_pesado", 0), 0)
+
+        res_rio = otimizar_divisao(terreno="planicie", rio="grande", largura_combate=30, inimigo="infantaria_entrincheirada")
+        comp_rio = res_rio["recomendada"]["composicao_detalhada"]
+        self.assertEqual(comp_rio.get("tanque_medio", 0) + comp_rio.get("tanque_pesado", 0), 0)
+
+        # Contra Divisão Blindada Pesada, adicionar Antitanque deve melhorar a chance frente a infantaria+artilharia sem AT
+        sem_at = simular_divisao({"infantaria": 10, "artilharia": 3, "engenharia": 1}, terreno="planicie", inimigo="blindada")
+        com_at = simular_divisao({"infantaria": 10, "artilharia": 2, "antitanque": 4, "engenharia": 1}, terreno="planicie", inimigo="blindada")
+        self.assertGreater(com_at["resultado"]["chance_vitoria"], sem_at["resultado"]["chance_vitoria"])
 
     def test_api_endpoints(self):
         client = TestClient(app)
