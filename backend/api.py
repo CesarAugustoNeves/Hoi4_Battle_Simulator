@@ -44,6 +44,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def desabilitar_cache_frontend(request, call_next):
+    response = await call_next(request)
+    caminho = request.url.path
+    if caminho == "/" or caminho.endswith((".html", ".js", ".css")):
+        response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    return response
+
 TerrenoLiteral = Literal[
     "planicie", "deserto", "floresta", "colina", "urbano", "selva", "pantano", "montanha"
 ]

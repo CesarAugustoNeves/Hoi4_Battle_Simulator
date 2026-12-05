@@ -818,5 +818,6 @@ carregarOpcoesTooltip();
 inicializarTooltipsTerreno();
 inicializarConstrutorManual();
 inicializarConstrutorInimigo();
+document.getElementById('inimigo')?.addEventListener('change', atualizarModoInimigo);
 atualizarModoInimigo();
 atualizarLimiteForte();
