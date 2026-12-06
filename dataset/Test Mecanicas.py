@@ -2,6 +2,12 @@
 import math
 import random
 import sys
+from pathlib import Path
+
+# Permite rodar o arquivo diretamente de qualquer pasta (sem precisar de PYTHONPATH=.)
+RAIZ_PROJETO = str(Path(__file__).resolve().parent.parent)
+if RAIZ_PROJETO not in sys.path:
+    sys.path.insert(0, RAIZ_PROJETO)
 
 from dataset.Combate import simular_batalha
 
@@ -117,7 +123,15 @@ checar(
 )
 checar(
     rodar(cas_support=1)["dano_no_defensor"] > rodar(cas_support=0)["dano_no_defensor"],
-    "cas_support=1 aumenta o dano no defensor (+25%)"
+    "cas_support=1 aumenta o dano no defensor (+25% + dano direto de org)"
+)
+checar(
+    rodar(air_superiority=1.0)["def_resistencia"] < rodar(air_superiority=0.0)["def_resistencia"],
+    "Ar Verde (air_superiority=+1.0) reduz a defesa do inimigo (-35%)"
+)
+checar(
+    rodar(air_superiority=-1.0)["atk_resistencia"] < rodar(air_superiority=0.0)["atk_resistencia"],
+    "Ar Vermelho (air_superiority=-1.0) reduz o breakthrough do atacante (-35%)"
 )
 
 
@@ -166,7 +180,7 @@ for _ in range(N):
     )
     vitorias += r["victory"]
 taxa = vitorias / N
-checar(0.40 <= taxa <= 0.60, f"Taxa de vitória do atacante em {taxa:.1%} (esperado entre 40% e 60%)")
+checar(0.25 <= taxa <= 0.55, f"Taxa de vitória do atacante em {taxa:.1%} (esperado entre 25% e 55% pela vantagem real do defensor no HOI4)")
 
 # ---------------------------------------------------------------------
 print("\n" + "=" * 70)
