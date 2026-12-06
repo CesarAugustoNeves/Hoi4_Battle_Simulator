@@ -1,5 +1,5 @@
 """
-Batalhões do HOI4 Division Optimizer.
+Batalhões do Otimizador de Divisões — HOI4.
 
 1. A TABELA: quanto cada tipo de batalhão contribui para os stats de uma divisão.
    Os stats vêm de dataset/status_base_hoi4.csv, extraídos dos arquivos do jogo pelo

@@ -1,5 +1,5 @@
 """
-Otimizador e Simulador de divisões do HOI4 Division Optimizer.
+Otimizador e Simulador de divisões do Otimizador de Divisões — HOI4.
 
 Usa o modelo XGBoost treinado (backend/prever.py) e os stats reais extraídos do jogo
 (backend/batalhoes.py) para:

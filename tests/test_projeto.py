@@ -386,7 +386,7 @@ class TestOtimizadorEAPI(unittest.TestCase):
         # Front-end servido na raiz
         r_web = client.get("/")
         self.assertEqual(r_web.status_code, 200)
-        self.assertIn("HOI4 Division Optimizer", r_web.text)
+        self.assertIn("Otimizador de Divisões", r_web.text)
 
 
 if __name__ == "__main__":

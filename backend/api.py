@@ -1,5 +1,5 @@
 """
-API FastAPI do HOI4 Division Optimizer.
+API FastAPI do Otimizador de Divisões — HOI4.
 
 Expõe o otimizador, o simulador manual (1x1) e a previsão direta do modelo XGBoost
 via HTTP e serve o front-end em web/ na mesma porta.
@@ -32,7 +32,7 @@ from backend.prever import prever
 PASTA_WEB = Path(__file__).resolve().parent.parent / "web"
 
 app = FastAPI(
-    title="HOI4 Division Optimizer API",
+    title="API — Otimizador de Divisões HOI4",
     description="API de otimização e simulação de divisões do Hearts of Iron IV usando XGBoost.",
     version="3.0.0",
 )

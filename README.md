@@ -1,4 +1,4 @@
-# HOI4 Division Optimizer
+# Otimizador de Divisões e Simulador de Batalhas — HOI4
 
 Sistema de apoio à decisão e otimização de templates de divisão para **Hearts of Iron IV**, combinando extração de atributos reais dos arquivos do jogo, simulação de combate, classificação com **XGBoost** e interface web no estilo do *Division Designer*.
 

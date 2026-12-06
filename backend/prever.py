@@ -1,5 +1,5 @@
 """
-Função de previsão do HOI4 Division Optimizer.
+Função de previsão do Otimizador de Divisões — HOI4.
 
 Carrega o modelo treinado no XGBClassifier.ipynb (modelo_xgb.joblib) e devolve
 a chance de vitória do atacante para cenários com as 23 features do modelo
